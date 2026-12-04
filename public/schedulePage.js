@@ -1,0 +1,580 @@
+import {
+  createHomework,
+  escapeHtml,
+  fetchHomework,
+  fetchSchedule,
+  formatDayHeading,
+  formatDeadlineDate,
+  formatShortNumericDate,
+  getBaseSchoolMonday,
+  getDeadlineMeta,
+  getMondayForDate,
+  getOffsetIsoDate,
+  getTodayIsoDate,
+  getWeekInfo,
+  groupHomeworkByWeekAndDay,
+  parseLocalDate,
+  renderSkeletonHomeworkItems,
+  renderSkeletonSchedule,
+  showToast,
+  updateHomework,
+  updateNavActiveCount,
+} from './shared.js';
+import { authState, fetchMe, renderAuthWidget } from './authUI.js';
+
+const baseSchoolMonday = getBaseSchoolMonday();
+
+const state = {
+  days: [],
+  subjects: [],
+  homework: [],
+  weekOffset: 0,
+  selectedDay: 'monday',
+  todayIso: getTodayIsoDate(),
+};
+
+const weekLabelEl = document.getElementById('week-label');
+const prevWeekBtn = document.getElementById('prev-week-btn');
+const nextWeekBtn = document.getElementById('next-week-btn');
+const resetWeekBtn = document.getElementById('reset-week-btn');
+
+const dayTabsEl = document.getElementById('day-tabs');
+const scheduleContainerEl = document.getElementById('schedule-container');
+const deadlinesContainerEl = document.getElementById('deadlines-container');
+const todayHintEl = document.getElementById('today-hint');
+const prevDayBtn = document.getElementById('prev-day-btn');
+const nextDayBtn = document.getElementById('next-day-btn');
+
+const modalEl = document.getElementById('quick-hw-modal');
+const modalForm = document.getElementById('quick-hw-form');
+const modalSubjectEl = document.getElementById('modal-subject');
+const modalTitleEl = document.getElementById('modal-title');
+const modalDeadlineEl = document.getElementById('modal-deadline');
+const modalTimeEl = document.getElementById('modal-time');
+const modalPriorityEl = document.getElementById('modal-priority');
+const modalNotesEl = document.getElementById('modal-notes');
+const modalErrorEl = document.getElementById('modal-error');
+
+function resolveDefaultDay(days) {
+  const jsDay = new Date().getDay(); // 0=Sun, 1=Mon..5=Fri, 6=Sat
+  const matched = days.find((d) => d.dayIndex === jsDay);
+  if (matched) {
+    todayHintEl.textContent = `Сьогодні: ${matched.ukName} (${matched.plName}) · ДЗ відображаються відповідно до дати кожного дня`;
+    return matched.key;
+  }
+  const week = getWeekInfo(0, baseSchoolMonday);
+  todayHintEl.textContent = `Сьогодні вихідний день · показано наступний навчальний тиждень (${week.rangeLabel})`;
+  return days[0]?.key || 'monday';
+}
+
+function getActiveHomeworkMapByDate() {
+  const map = new Map();
+  for (const item of state.homework) {
+    if (item.completed) continue;
+    if (!map.has(item.deadline)) {
+      map.set(item.deadline, []);
+    }
+    map.get(item.deadline).push(item);
+  }
+  return map;
+}
+
+function renderWeekBar(weekInfo) {
+  const prefix = state.weekOffset === 0 ? 'Тиждень' : 'Обраний тиждень';
+  weekLabelEl.textContent = `${prefix}: ${weekInfo.rangeLabel}`;
+  resetWeekBtn.hidden = state.weekOffset === 0;
+}
+
+function renderDayTabs(weekInfo, hwByDate) {
+  const tabsHtml = state.days
+    .map((day) => {
+      const dayDate = weekInfo.datesByDayIndex[day.dayIndex];
+      const isActive = state.selectedDay === day.key;
+      const isToday = dayDate === state.todayIso;
+      const dayHwCount = (hwByDate.get(dayDate) || []).length;
+
+      return `
+        <button
+          type="button"
+          class="day-tab ${isActive ? 'active' : ''}"
+          data-day="${escapeHtml(day.key)}"
+        >
+          ${isToday ? '<span class="today-dot" title="Сьогодні"></span>' : ''}
+          <span>${escapeHtml(day.shortUk)} · ${escapeHtml(day.ukName)}</span>
+          <span class="day-tab-date">${escapeHtml(formatShortNumericDate(dayDate))}</span>
+          ${dayHwCount > 0 ? `<span class="day-tab-hw-badge" title="Активні ДЗ на цей день">${dayHwCount}</span>` : ''}
+        </button>
+      `;
+    })
+    .join('');
+
+  const allTabHtml = `
+    <button
+      type="button"
+      class="day-tab ${state.selectedDay === 'all' ? 'active' : ''}"
+      data-day="all"
+    >
+      Весь тиждень
+    </button>
+  `;
+
+  dayTabsEl.innerHTML = tabsHtml + allTabHtml;
+}
+
+function renderInlineHomeworkItems(items) {
+  const canEdit = authState.permissions.canEdit;
+  return items
+    .map((hw) => {
+      const meta = getDeadlineMeta(hw.deadline, hw.deadlineTime, hw.completed);
+      return `
+        <div class="inline-hw-item">
+          <label class="inline-hw-left">
+            ${
+              canEdit
+                ? `<input
+                    type="checkbox"
+                    class="hw-toggle-checkbox"
+                    data-id="${hw.id}"
+                    ${hw.completed ? 'checked' : ''}
+                  />`
+                : ''
+            }
+            <span class="inline-hw-title">${escapeHtml(hw.title)}</span>
+          </label>
+          <span class="badge ${meta.badgeClass}">
+            ${escapeHtml(meta.label)}
+          </span>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function renderSchedule(weekInfo, hwByDate) {
+  const visibleDays =
+    state.selectedDay === 'all'
+      ? state.days
+      : state.days.filter((d) => d.key === state.selectedDay);
+
+  const canEdit = authState.permissions.canEdit;
+
+  scheduleContainerEl.innerHTML = visibleDays
+    .map((day) => {
+      const dayDate = weekInfo.datesByDayIndex[day.dayIndex];
+      const dayHomework = hwByDate.get(dayDate) || [];
+      const daySubjects = new Set(
+        day.entries.filter((e) => e.type === 'class').map((e) => e.subject)
+      );
+      const classCount = daySubjects.size;
+
+      const rowsHtml = day.entries
+        .map((entry) => {
+          if (entry.type === 'break') {
+            return `
+              <div class="break-row">
+                <span>${escapeHtml(entry.label)}</span>
+                <span>Вікно</span>
+              </div>
+            `;
+          }
+
+          const subjectHomework = dayHomework.filter((hw) => hw.subject === entry.subject);
+          const inlineHwHtml =
+            subjectHomework.length > 0
+              ? `<div class="inline-hw-list">${renderInlineHomeworkItems(subjectHomework)}</div>`
+              : '';
+
+          return `
+            <div class="schedule-row">
+              <div class="schedule-row-main ${canEdit ? '' : 'readonly-row'}">
+                <div class="time-cell">${escapeHtml(entry.startTime)}–${escapeHtml(entry.endTime)}</div>
+                <div class="subject-cell">
+                  <span class="subject-name">${escapeHtml(entry.subject)}</span>
+                </div>
+                <div class="room-cell">${escapeHtml(entry.room)}</div>
+                <div class="instructor-cell">
+                  <span>${escapeHtml(entry.instructor)}</span>
+                </div>
+                ${
+                  canEdit
+                    ? `<div class="action-cell">
+                        <button
+                          type="button"
+                          class="btn btn-sm quick-subject-hw-btn"
+                          data-subject="${escapeHtml(entry.subject)}"
+                          data-date="${escapeHtml(dayDate)}"
+                          title="Додати ДЗ на ${escapeHtml(formatShortNumericDate(dayDate))}"
+                        >
+                          + ДЗ
+                        </button>
+                      </div>`
+                    : ''
+                }
+              </div>
+              ${inlineHwHtml}
+            </div>
+          `;
+        })
+        .join('');
+
+      const offScheduleHomework = dayHomework.filter((hw) => !daySubjects.has(hw.subject));
+      const extraDayHwHtml =
+        offScheduleHomework.length > 0
+          ? `
+            <div class="day-extra-hw">
+              <div class="day-extra-hw-title">Інші ДЗ на цей день</div>
+              <div class="deadline-list">
+                ${offScheduleHomework
+                  .map((hw) => {
+                    const meta = getDeadlineMeta(hw.deadline, hw.deadlineTime, hw.completed);
+                    return `
+                      <div class="inline-hw-item">
+                        <label class="inline-hw-left">
+                          ${
+                            canEdit
+                              ? `<input
+                                  type="checkbox"
+                                  class="hw-toggle-checkbox"
+                                  data-id="${hw.id}"
+                                  ${hw.completed ? 'checked' : ''}
+                                />`
+                              : ''
+                          }
+                          <span class="hw-subject-tag">${escapeHtml(hw.subject)}</span>
+                          <span class="inline-hw-title">${escapeHtml(hw.title)}</span>
+                        </label>
+                        <span class="badge ${meta.badgeClass}">${escapeHtml(meta.label)}</span>
+                      </div>
+                    `;
+                  })
+                  .join('')}
+              </div>
+            </div>
+          `
+          : '';
+
+      return `
+        <article class="card day-section">
+          <div class="day-section-header">
+            <h2>${escapeHtml(day.ukName)} · ${escapeHtml(day.plName)}</h2>
+            <span>${escapeHtml(formatDeadlineDate(dayDate))} · ${classCount} пар(и)</span>
+          </div>
+          <div class="schedule-table-head ${canEdit ? '' : 'readonly-row'}">
+            <div>Час</div>
+            <div>Предмет</div>
+            <div>Аудиторія</div>
+            <div>Викладач</div>
+            ${canEdit ? '<div style="text-align: right;">ДЗ</div>' : ''}
+          </div>
+          <div>${rowsHtml}</div>
+          ${extraDayHwHtml}
+        </article>
+      `;
+    })
+    .join('');
+}
+
+function renderDeadlinesSidebar() {
+  const activeItems = state.homework.filter((item) => !item.completed);
+  updateNavActiveCount(state.homework);
+
+  if (activeItems.length === 0) {
+    deadlinesContainerEl.innerHTML = `
+      <div class="empty-state">
+        Активних домашніх завдань поки немає.<br />
+        Натисніть «+ Додати ДЗ», щоб запланувати дедлайн.
+      </div>
+    `;
+    return;
+  }
+
+  const weekGroups = groupHomeworkByWeekAndDay(activeItems, baseSchoolMonday);
+
+  deadlinesContainerEl.innerHTML = weekGroups
+    .map((weekGroup) => {
+      const daysHtml = weekGroup.days
+        .map((dayGroup) => {
+          const parsed = parseLocalDate(dayGroup.dateIso);
+          const jsDay = parsed.getDay();
+          const isWeekday = jsDay >= 1 && jsDay <= 5;
+          const jumpBtnHtml = isWeekday
+            ? `<button type="button" class="btn btn-ghost btn-sm day-jump-btn" data-date="${escapeHtml(dayGroup.dateIso)}">До дня →</button>`
+            : '';
+
+          const canEdit = authState.permissions.canEdit;
+          const itemsHtml = dayGroup.items
+            .map((item) => {
+              const meta = getDeadlineMeta(item.deadline, item.deadlineTime, item.completed);
+              return `
+                <div class="deadline-card">
+                  <div class="deadline-card-top">
+                    <label class="deadline-check">
+                      ${
+                        canEdit
+                          ? `<input
+                              type="checkbox"
+                              class="hw-toggle-checkbox"
+                              data-id="${item.id}"
+                              ${item.completed ? 'checked' : ''}
+                            />`
+                          : ''
+                      }
+                      <div>
+                        <div class="deadline-subject">${escapeHtml(item.subject)}</div>
+                        <div class="deadline-title">${escapeHtml(item.title)}</div>
+                      </div>
+                    </label>
+                    <span class="badge ${meta.badgeClass}">${escapeHtml(meta.label)}</span>
+                  </div>
+                  ${item.notes ? `<p class="deadline-notes">${escapeHtml(item.notes)}</p>` : ''}
+                  ${
+                    item.priority === 'high' || item.deadlineTime
+                      ? `<div class="deadline-meta">
+                           <span>${item.deadlineTime ? `Час: ${escapeHtml(item.deadlineTime)}` : ''}</span>
+                           ${item.priority === 'high' ? '<span class="badge badge-high">Важливо</span>' : ''}
+                         </div>`
+                      : ''
+                  }
+                </div>
+              `;
+            })
+            .join('');
+
+          return `
+            <div class="day-group">
+              <div class="day-group-header">
+                <span>${escapeHtml(dayGroup.dayLabel)}</span>
+                ${jumpBtnHtml}
+              </div>
+              <div class="deadline-list">${itemsHtml}</div>
+            </div>
+          `;
+        })
+        .join('');
+
+      return `
+        <section class="week-group">
+          <div class="week-group-title">${escapeHtml(weekGroup.weekLabel)}</div>
+          ${daysHtml}
+        </section>
+      `;
+    })
+    .join('');
+}
+
+function renderAll() {
+  const weekInfo = getWeekInfo(state.weekOffset, baseSchoolMonday);
+  const hwByDate = getActiveHomeworkMapByDate();
+
+  const addBtn = document.getElementById('open-add-hw-btn');
+  if (addBtn) {
+    addBtn.hidden = !authState.permissions.canEdit;
+  }
+
+  renderWeekBar(weekInfo);
+  renderDayTabs(weekInfo, hwByDate);
+  renderSchedule(weekInfo, hwByDate);
+  renderDeadlinesSidebar();
+}
+
+function jumpToDate(isoDate) {
+  const targetDate = parseLocalDate(isoDate);
+  const targetMonday = getMondayForDate(targetDate);
+  const diffWeeks = Math.round(
+    (targetMonday.getTime() - baseSchoolMonday.getTime()) / (1000 * 60 * 60 * 24 * 7)
+  );
+  const matchedDay = state.days.find((d) => d.dayIndex === targetDate.getDay());
+  if (!matchedDay) return;
+
+  state.weekOffset = diffWeeks;
+  state.selectedDay = matchedDay.key;
+  renderAll();
+}
+
+function stepDay(direction) {
+  const keys = state.days.map((d) => d.key);
+  if (keys.length === 0) return;
+
+  if (state.selectedDay === 'all') {
+    state.selectedDay = direction > 0 ? keys[0] : keys[keys.length - 1];
+  } else {
+    const idx = keys.indexOf(state.selectedDay);
+    const nextIdx = idx + direction;
+    if (nextIdx < 0) {
+      state.weekOffset -= 1;
+      state.selectedDay = keys[keys.length - 1];
+    } else if (nextIdx >= keys.length) {
+      state.weekOffset += 1;
+      state.selectedDay = keys[0];
+    } else {
+      state.selectedDay = keys[nextIdx];
+    }
+  }
+  renderAll();
+}
+
+function getSelectedDayDate() {
+  const weekInfo = getWeekInfo(state.weekOffset, baseSchoolMonday);
+  const day = state.days.find((d) => d.key === state.selectedDay);
+  if (day) {
+    return weekInfo.datesByDayIndex[day.dayIndex];
+  }
+  return getOffsetIsoDate(1);
+}
+
+function openQuickModal(preselectedSubject = '', preselectedDate = '') {
+  if (!authState.permissions.canEdit) {
+    showToast('Увійдіть з роллю Редактор або Адмін, щоб додавати ДЗ.');
+    return;
+  }
+
+  modalSubjectEl.innerHTML = state.subjects
+    .map((subj) => `<option value="${escapeHtml(subj)}">${escapeHtml(subj)}</option>`)
+    .join('');
+
+  if (preselectedSubject && state.subjects.includes(preselectedSubject)) {
+    modalSubjectEl.value = preselectedSubject;
+  }
+
+  modalTitleEl.value = '';
+  modalDeadlineEl.value = preselectedDate || getSelectedDayDate();
+  modalTimeEl.value = '';
+  modalPriorityEl.value = 'normal';
+  modalNotesEl.value = '';
+  modalErrorEl.hidden = true;
+  modalEl.hidden = false;
+  modalTitleEl.focus();
+}
+
+function closeQuickModal() {
+  modalEl.hidden = true;
+}
+
+async function handleToggleHomework(id, completed) {
+  if (!authState.permissions.canEdit) {
+    showToast('Увійдіть як Редактор або Адмін, щоб змінювати статус.');
+    renderAll();
+    return;
+  }
+  try {
+    const updated = await updateHomework(id, { completed });
+    state.homework = state.homework.map((item) => (item.id === id ? updated : item));
+    renderAll();
+    showToast(completed ? 'Завдання виконано!' : 'Повернуто до активних');
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+prevWeekBtn.addEventListener('click', () => {
+  state.weekOffset -= 1;
+  renderAll();
+});
+
+nextWeekBtn.addEventListener('click', () => {
+  state.weekOffset += 1;
+  renderAll();
+});
+
+resetWeekBtn.addEventListener('click', () => {
+  state.weekOffset = 0;
+  state.selectedDay = resolveDefaultDay(state.days);
+  renderAll();
+});
+
+dayTabsEl.addEventListener('click', (event) => {
+  const btn = event.target.closest('.day-tab');
+  if (!btn) return;
+  state.selectedDay = btn.dataset.day;
+  renderAll();
+});
+
+prevDayBtn.addEventListener('click', () => stepDay(-1));
+nextDayBtn.addEventListener('click', () => stepDay(1));
+
+document.addEventListener('keydown', (event) => {
+  if (!modalEl.hidden) {
+    if (event.key === 'Escape') closeQuickModal();
+    return;
+  }
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+  if (event.key === 'ArrowLeft') stepDay(-1);
+  if (event.key === 'ArrowRight') stepDay(1);
+});
+
+scheduleContainerEl.addEventListener('click', (event) => {
+  const addBtn = event.target.closest('.quick-subject-hw-btn');
+  if (addBtn) {
+    openQuickModal(addBtn.dataset.subject || '', addBtn.dataset.date || '');
+  }
+});
+
+deadlinesContainerEl.addEventListener('click', (event) => {
+  const jumpBtn = event.target.closest('.day-jump-btn');
+  if (jumpBtn && jumpBtn.dataset.date) {
+    jumpToDate(jumpBtn.dataset.date);
+  }
+});
+
+document.addEventListener('change', (event) => {
+  const checkbox = event.target.closest('.hw-toggle-checkbox');
+  if (!checkbox) return;
+  const id = Number(checkbox.dataset.id);
+  handleToggleHomework(id, checkbox.checked);
+});
+
+document.getElementById('open-add-hw-btn').addEventListener('click', () => openQuickModal());
+document.getElementById('close-modal-btn').addEventListener('click', closeQuickModal);
+document.getElementById('cancel-modal-btn').addEventListener('click', closeQuickModal);
+
+modalEl.addEventListener('click', (event) => {
+  if (event.target === modalEl) closeQuickModal();
+});
+
+modalForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  modalErrorEl.hidden = true;
+
+  try {
+    const created = await createHomework({
+      subject: modalSubjectEl.value,
+      title: modalTitleEl.value,
+      deadline: modalDeadlineEl.value,
+      deadlineTime: modalTimeEl.value,
+      priority: modalPriorityEl.value,
+      notes: modalNotesEl.value,
+    });
+    state.homework.push(created);
+    state.homework.sort((a, b) => a.deadline.localeCompare(b.deadline));
+    closeQuickModal();
+    renderAll();
+    showToast('Домашнє завдання додано');
+  } catch (err) {
+    modalErrorEl.textContent = err.message;
+    modalErrorEl.hidden = false;
+  }
+});
+
+async function init() {
+  scheduleContainerEl.innerHTML = renderSkeletonSchedule();
+  deadlinesContainerEl.innerHTML = renderSkeletonHomeworkItems(4);
+  
+  try {
+    const [scheduleData, homeworkItems] = await Promise.all([
+      fetchSchedule(),
+      fetchHomework(),
+      fetchMe(),
+    ]);
+    state.days = scheduleData.days;
+    state.subjects = scheduleData.subjects;
+    state.homework = homeworkItems;
+    state.selectedDay = resolveDefaultDay(state.days);
+
+    renderAuthWidget(() => renderAll());
+    renderAll();
+  } catch (err) {
+    scheduleContainerEl.innerHTML = `<div class="card empty-state">Не вдалося завантажити дані: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+init();

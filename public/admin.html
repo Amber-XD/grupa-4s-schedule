@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Керування користувачами — Grupa 4S</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="/" class="brand">
+          <div class="brand-badge">4S</div>
+          <div>
+            <p class="brand-title">PLAN ZAJĘĆ — GRUPA 4S</p>
+            <p class="brand-sub">Semestr 1 • rok akademicki 2026/2027</p>
+          </div>
+        </a>
+        <nav class="nav-links" aria-label="Навігація">
+          <a href="/" class="nav-link">Розклад</a>
+          <a href="/homework" class="nav-link">Домашні завдання</a>
+          <div id="auth-widget"></div>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="page-header">
+        <div>
+          <h1>Керування користувачами</h1>
+          <p>Призначайте ролі та керуйте доступом до ДЗ.</p>
+        </div>
+        <a href="/" class="btn btn-secondary">← Повернутись до розкладу</a>
+      </section>
+
+      <div class="admin-info card" style="padding:16px; margin-bottom:20px;">
+        <p><strong>Ролі:</strong></p>
+        <ul style="margin:6px 0 0 20px; color: var(--text-muted); font-size: 0.9rem;">
+          <li><strong>Адмін</strong> — повний доступ: додавання, редагування, видалення ДЗ та керування користувачами.</li>
+          <li><strong>Редактор</strong> — може додавати та редагувати ДЗ, але не видаляти.</li>
+          <li><strong>Спостерігач</strong> — лише перегляд розкладу та ДЗ.</li>
+        </ul>
+      </div>
+
+      <div id="users-container" class="card" style="padding: 20px;">
+        <p>Завантаження...</p>
+      </div>
+    </main>
+
+    <div id="toast" class="toast" hidden></div>
+    <script type="module" src="/adminPage.js"></script>
+  </body>
+</html>

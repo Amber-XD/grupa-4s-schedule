@@ -1,0 +1,14 @@
+{
+  "name": "grupa-4s-schedule",
+  "version": "1.0.0",
+  "description": "Розклад занять Grupa 4S та трекер домашніх завдань (backend + frontend)",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/api.test.js"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0"
+  }
+}

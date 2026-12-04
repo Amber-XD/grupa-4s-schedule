@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Домашні завдання — Grupa 4S</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="/" class="brand">
+          <div class="brand-badge">4S</div>
+          <div>
+            <p class="brand-title">PLAN ZAJĘĆ — GRUPA 4S</p>
+            <p class="brand-sub">Semestr 1 • rok akademicki 2026/2027</p>
+          </div>
+        </a>
+
+        <nav class="nav-links" aria-label="Навігація">
+          <a href="/" class="nav-link">Розклад</a>
+          <a href="/homework" class="nav-link active">
+            ДЗ
+            <span id="nav-hw-count" class="nav-count">0</span>
+          </a>
+          <div id="auth-widget"></div>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="page-header">
+        <div>
+          <h1>Домашні завдання (ДЗ)</h1>
+          <p>Додавайте завдання, встановлюйте дедлайни та відстежуйте виконання.</p>
+        </div>
+        <a href="/" class="btn btn-secondary">← Повернутись до розкладу</a>
+      </section>
+
+      <section class="stats-grid" aria-label="Статистика ДЗ">
+        <div class="card stat-card">
+          <div class="stat-label">Активні завдання</div>
+          <div id="stat-active" class="stat-value">0</div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-label">Термінові (≤ 3 дні)</div>
+          <div id="stat-urgent" class="stat-value">0</div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-label">Виконано</div>
+          <div id="stat-completed" class="stat-value">0</div>
+        </div>
+      </section>
+
+      <section class="homework-layout">
+        <div class="card form-card">
+          <h2>Додати нове ДЗ</h2>
+          <form id="create-hw-form">
+            <div class="form-group">
+              <label for="hw-subject">Предмет</label>
+              <select id="hw-subject" name="subject" required></select>
+            </div>
+
+            <div class="form-group">
+              <label for="hw-title">Назва завдання</label>
+              <input
+                id="hw-title"
+                name="title"
+                type="text"
+                placeholder="Наприклад: Конспект параграфа 4"
+                required
+              />
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="hw-deadline">Дедлайн (дата)</label>
+                <input id="hw-deadline" name="deadline" type="date" required />
+              </div>
+              <div class="form-group">
+                <label for="hw-time">Час (необов’язково)</label>
+                <input id="hw-time" name="deadlineTime" type="time" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="hw-priority">Пріоритет</label>
+              <select id="hw-priority" name="priority">
+                <option value="normal">Звичайний</option>
+                <option value="high">Високий</option>
+                <option value="low">Низький</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="hw-notes">Нотатки (необов’язково)</label>
+              <textarea
+                id="hw-notes"
+                name="notes"
+                rows="3"
+                placeholder="Сторінки, вимоги викладача, посилання..."
+              ></textarea>
+            </div>
+
+            <p id="create-error" class="form-error" hidden></p>
+            <button type="submit" class="btn btn-primary" style="width: 100%">+ Додати домашнє завдання</button>
+          </form>
+        </div>
+
+        <div class="card list-card">
+          <div class="list-card-header">
+            <h2>Список завдань</h2>
+          </div>
+
+          <div class="filters-bar">
+            <div id="status-pills" class="status-pills">
+              <button type="button" class="pill-btn active" data-status="all">Усі</button>
+              <button type="button" class="pill-btn" data-status="active">Активні</button>
+              <button type="button" class="pill-btn" data-status="completed">Виконані</button>
+            </div>
+
+            <div class="filter-controls">
+              <select id="filter-subject" aria-label="Фільтр за предметом">
+                <option value="">Усі предмети</option>
+              </select>
+              <input id="filter-search" type="search" placeholder="Пошук за назвою..." aria-label="Пошук завдань" />
+            </div>
+          </div>
+
+          <div id="hw-list" class="hw-items"></div>
+        </div>
+      </section>
+    </main>
+
+    <div id="edit-hw-modal" class="modal-backdrop" hidden>
+      <div class="card modal-dialog" role="dialog" aria-modal="true" aria-labelledby="edit-hw-title">
+        <div class="modal-header">
+          <h3 id="edit-hw-title">Редагувати завдання</h3>
+          <button id="close-edit-btn" type="button" class="btn btn-ghost btn-sm" aria-label="Закрити">✕</button>
+        </div>
+        <form id="edit-hw-form">
+          <input id="edit-id" type="hidden" />
+          <div class="form-group">
+            <label for="edit-subject">Предмет</label>
+            <select id="edit-subject" required></select>
+          </div>
+          <div class="form-group">
+            <label for="edit-title">Назва завдання</label>
+            <input id="edit-title" type="text" required />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="edit-deadline">Дедлайн (дата)</label>
+              <input id="edit-deadline" type="date" required />
+            </div>
+            <div class="form-group">
+              <label for="edit-time">Час</label>
+              <input id="edit-time" type="time" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="edit-priority">Пріоритет</label>
+            <select id="edit-priority">
+              <option value="normal">Звичайний</option>
+              <option value="high">Високий</option>
+              <option value="low">Низький</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="edit-notes">Нотатки</label>
+            <textarea id="edit-notes" rows="3"></textarea>
+          </div>
+          <p id="edit-error" class="form-error" hidden></p>
+          <div class="modal-actions">
+            <button id="cancel-edit-btn" type="button" class="btn btn-secondary">Скасувати</button>
+            <button type="submit" class="btn btn-primary">Зберегти зміни</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" hidden></div>
+    <script type="module" src="/homeworkPage.js"></script>
+  </body>
+</html>
