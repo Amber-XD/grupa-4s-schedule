@@ -347,7 +347,7 @@ function syncHomeworkLayoutPermissions() {
   const formCard = document.querySelector('.form-card');
   const canEdit = authState.permissions.canEdit;
   if (formCard) {
-    formCard.style.display = canEdit ? '' : 'none';
+    formCard.hidden = !canEdit;
   }
   if (layoutEl) {
     layoutEl.classList.toggle('readonly', !canEdit);

@@ -119,6 +119,10 @@ function renderDayTabs(weekInfo, hwByDate) {
   `;
 
   dayTabsEl.innerHTML = tabsHtml + allTabHtml;
+  const activeTab = dayTabsEl.querySelector('.day-tab.active');
+  if (activeTab && typeof activeTab.scrollIntoView === 'function') {
+    activeTab.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }
 }
 
 function renderInlineHomeworkItems(items) {
