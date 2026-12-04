@@ -340,6 +340,14 @@ if (typeof document !== 'undefined') {
   }
 }
 
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // Ignore registration failure in restricted environments
+    });
+  });
+}
+
 export function renderSkeletonHomeworkItems(count = 3) {
   return Array(count)
     .fill(0)
