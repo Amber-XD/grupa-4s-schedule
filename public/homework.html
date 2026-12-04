@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Домашні завдання — Grupa 4S</title>
+    <script>
+      (function () {
+        var saved = localStorage.getItem('g4s_theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (saved === 'dark' || (!saved && prefersDark)) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      })();
+    </script>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
@@ -23,6 +32,7 @@
             ДЗ
             <span id="nav-hw-count" class="nav-count">0</span>
           </a>
+          <button id="theme-toggle-btn" type="button" class="btn btn-ghost btn-sm theme-toggle-btn">🌙</button>
           <div id="auth-widget"></div>
         </nav>
       </div>

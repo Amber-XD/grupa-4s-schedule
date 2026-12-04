@@ -21,6 +21,28 @@
   --shadow: 0 6px 20px rgba(48, 36, 24, 0.06);
 }
 
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #151210;
+  --surface: #1f1a16;
+  --surface-muted: #28221d;
+  --surface-break: #241e19;
+  --border: #362e26;
+  --border-strong: #4a3f34;
+  --text: #f3ede5;
+  --text-muted: #b5a99c;
+  --accent: #b68d65;
+  --accent-dark: #cca47c;
+  --accent-soft: #31261c;
+  --danger: #f87171;
+  --danger-bg: rgba(248, 113, 113, 0.16);
+  --warn: #fbbf24;
+  --warn-bg: rgba(251, 191, 36, 0.16);
+  --ok: #4ade80;
+  --ok-bg: rgba(74, 222, 128, 0.15);
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -56,6 +78,42 @@ textarea {
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
+}
+
+:root[data-theme='dark'] .topbar {
+  background: rgba(31, 26, 22, 0.92);
+}
+
+:root[data-theme='dark'] .toast {
+  background: #2f2822;
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+}
+
+:root[data-theme='dark'] .day-extra-hw {
+  background: var(--surface-muted);
+}
+
+:root[data-theme='dark'] .badge-high {
+  background: var(--danger-bg);
+}
+
+:root[data-theme='dark'] input[type='text'],
+:root[data-theme='dark'] input[type='date'],
+:root[data-theme='dark'] input[type='time'],
+:root[data-theme='dark'] input[type='search'],
+:root[data-theme='dark'] input[type='password'],
+:root[data-theme='dark'] select,
+:root[data-theme='dark'] textarea {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+.theme-toggle-btn {
+  font-size: 1.05rem;
+  line-height: 1;
+  padding: 6px 9px;
+  border-radius: 9px;
 }
 
 .topbar-inner {

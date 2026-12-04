@@ -304,6 +304,42 @@ export async function deleteHomework(id) {
   });
 }
 
+export function initThemeToggle() {
+  if (typeof document === 'undefined') return;
+
+  const btn = document.getElementById('theme-toggle-btn');
+  if (!btn) return;
+
+  const updateIcon = () => {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    btn.textContent = isDark ? '☀️' : '🌙';
+    btn.title = isDark ? 'Увімкнути світлу тему' : 'Увімкнути темну тему';
+    btn.setAttribute('aria-label', btn.title);
+  };
+
+  updateIcon();
+
+  btn.addEventListener('click', () => {
+    const nextIsDark = document.documentElement.getAttribute('data-theme') !== 'dark';
+    if (nextIsDark) {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      localStorage.setItem('g4s_theme', 'dark');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+      localStorage.setItem('g4s_theme', 'light');
+    }
+    updateIcon();
+  });
+}
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initThemeToggle);
+  } else {
+    initThemeToggle();
+  }
+}
+
 export function renderSkeletonHomeworkItems(count = 3) {
   return Array(count)
     .fill(0)
