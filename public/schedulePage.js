@@ -21,6 +21,7 @@ import {
   updateNavActiveCount,
 } from './shared.js';
 import { authState, fetchMe, renderAuthWidget } from './authUI.js';
+import { getDayLabel, t } from './i18n.js';
 
 const baseSchoolMonday = getBaseSchoolMonday();
 
@@ -55,16 +56,26 @@ const modalPriorityEl = document.getElementById('modal-priority');
 const modalNotesEl = document.getElementById('modal-notes');
 const modalErrorEl = document.getElementById('modal-error');
 
-function resolveDefaultDay(days) {
+function updateTodayHint() {
+  if (!state.days.length) return;
   const jsDay = new Date().getDay(); // 0=Sun, 1=Mon..5=Fri, 6=Sat
-  const matched = days.find((d) => d.dayIndex === jsDay);
+  const matched = state.days.find((d) => d.dayIndex === jsDay);
   if (matched) {
-    todayHintEl.textContent = `Сьогодні: ${matched.ukName} (${matched.plName}) · ДЗ відображаються відповідно до дати кожного дня`;
-    return matched.key;
+    const label = getDayLabel(matched.key, matched.ukName, matched.shortUk);
+    todayHintEl.textContent = t('schedule.todayHint', {
+      uk: label.name,
+      pl: matched.plName,
+    });
+    return;
   }
   const week = getWeekInfo(0, baseSchoolMonday);
-  todayHintEl.textContent = `Сьогодні вихідний день · показано наступний навчальний тиждень (${week.rangeLabel})`;
-  return days[0]?.key || 'monday';
+  todayHintEl.textContent = t('schedule.weekendHint', { range: week.rangeLabel });
+}
+
+function resolveDefaultDay(days) {
+  const jsDay = new Date().getDay();
+  const matched = days.find((d) => d.dayIndex === jsDay);
+  return matched ? matched.key : days[0]?.key || 'monday';
 }
 
 function getActiveHomeworkMapByDate() {
@@ -80,7 +91,8 @@ function getActiveHomeworkMapByDate() {
 }
 
 function renderWeekBar(weekInfo) {
-  const prefix = state.weekOffset === 0 ? 'Тиждень' : 'Обраний тиждень';
+  const prefix =
+    state.weekOffset === 0 ? t('schedule.weekPrefix') : t('schedule.selectedWeekPrefix');
   weekLabelEl.textContent = `${prefix}: ${weekInfo.rangeLabel}`;
   resetWeekBtn.hidden = state.weekOffset === 0;
 }
@@ -92,6 +104,7 @@ function renderDayTabs(weekInfo, hwByDate) {
       const isActive = state.selectedDay === day.key;
       const isToday = dayDate === state.todayIso;
       const dayHwCount = (hwByDate.get(dayDate) || []).length;
+      const label = getDayLabel(day.key, day.ukName, day.shortUk);
 
       return `
         <button
@@ -99,10 +112,10 @@ function renderDayTabs(weekInfo, hwByDate) {
           class="day-tab ${isActive ? 'active' : ''}"
           data-day="${escapeHtml(day.key)}"
         >
-          ${isToday ? '<span class="today-dot" title="Сьогодні"></span>' : ''}
-          <span>${escapeHtml(day.shortUk)} · ${escapeHtml(day.ukName)}</span>
+          ${isToday ? '<span class="today-dot"></span>' : ''}
+          <span>${escapeHtml(label.short)} · ${escapeHtml(label.name)}</span>
           <span class="day-tab-date">${escapeHtml(formatShortNumericDate(dayDate))}</span>
-          ${dayHwCount > 0 ? `<span class="day-tab-hw-badge" title="Активні ДЗ на цей день">${dayHwCount}</span>` : ''}
+          ${dayHwCount > 0 ? `<span class="day-tab-hw-badge">${dayHwCount}</span>` : ''}
         </button>
       `;
     })
@@ -114,7 +127,7 @@ function renderDayTabs(weekInfo, hwByDate) {
       class="day-tab ${state.selectedDay === 'all' ? 'active' : ''}"
       data-day="all"
     >
-      Весь тиждень
+      ${escapeHtml(t('schedule.allWeek'))}
     </button>
   `;
 
@@ -177,7 +190,7 @@ function renderSchedule(weekInfo, hwByDate) {
             return `
               <div class="break-row">
                 <span>${escapeHtml(entry.label)}</span>
-                <span>Вікно</span>
+                <span>${escapeHtml(t('schedule.breakLabel'))}</span>
               </div>
             `;
           }
@@ -207,9 +220,9 @@ function renderSchedule(weekInfo, hwByDate) {
                           class="btn btn-sm quick-subject-hw-btn"
                           data-subject="${escapeHtml(entry.subject)}"
                           data-date="${escapeHtml(dayDate)}"
-                          title="Додати ДЗ на ${escapeHtml(formatShortNumericDate(dayDate))}"
+                          title="${escapeHtml(t('common.addHw'))} (${escapeHtml(formatShortNumericDate(dayDate))})"
                         >
-                          + ДЗ
+                          ${escapeHtml(t('common.addHw'))}
                         </button>
                       </div>`
                     : ''
@@ -226,7 +239,7 @@ function renderSchedule(weekInfo, hwByDate) {
         offScheduleHomework.length > 0
           ? `
             <div class="day-extra-hw">
-              <div class="day-extra-hw-title">Інші ДЗ на цей день</div>
+              <div class="day-extra-hw-title">${escapeHtml(t('schedule.otherHwDay'))}</div>
               <div class="deadline-list">
                 ${offScheduleHomework
                   .map((hw) => {
@@ -257,18 +270,19 @@ function renderSchedule(weekInfo, hwByDate) {
           `
           : '';
 
+      const label = getDayLabel(day.key, day.ukName, day.shortUk);
       return `
         <article class="card day-section">
           <div class="day-section-header">
-            <h2>${escapeHtml(day.ukName)} · ${escapeHtml(day.plName)}</h2>
-            <span>${escapeHtml(formatDeadlineDate(dayDate))} · ${classCount} пар(и)</span>
+            <h2>${escapeHtml(label.name)} · ${escapeHtml(day.plName)}</h2>
+            <span>${escapeHtml(formatDeadlineDate(dayDate))} · ${escapeHtml(t('schedule.classesCount', { n: classCount }))}</span>
           </div>
           <div class="schedule-table-head ${canEdit ? '' : 'readonly-row'}">
-            <div>Час</div>
-            <div>Предмет</div>
-            <div>Аудиторія</div>
-            <div>Викладач</div>
-            ${canEdit ? '<div style="text-align: right;">ДЗ</div>' : ''}
+            <div>${escapeHtml(t('schedule.colTime'))}</div>
+            <div>${escapeHtml(t('schedule.colSubject'))}</div>
+            <div>${escapeHtml(t('schedule.colRoom'))}</div>
+            <div>${escapeHtml(t('schedule.colInstructor'))}</div>
+            ${canEdit ? `<div style="text-align: right;">${escapeHtml(t('schedule.colHw'))}</div>` : ''}
           </div>
           <div>${rowsHtml}</div>
           ${extraDayHwHtml}
@@ -285,8 +299,8 @@ function renderDeadlinesSidebar() {
   if (activeItems.length === 0) {
     deadlinesContainerEl.innerHTML = `
       <div class="empty-state">
-        Активних домашніх завдань поки немає.<br />
-        Натисніть «+ Додати ДЗ», щоб запланувати дедлайн.
+        ${escapeHtml(t('schedule.emptyDeadlines'))}
+        ${authState.permissions.canEdit ? `<br />${escapeHtml(t('schedule.emptyDeadlinesHint'))}` : ''}
       </div>
     `;
     return;
@@ -302,7 +316,7 @@ function renderDeadlinesSidebar() {
           const jsDay = parsed.getDay();
           const isWeekday = jsDay >= 1 && jsDay <= 5;
           const jumpBtnHtml = isWeekday
-            ? `<button type="button" class="btn btn-ghost btn-sm day-jump-btn" data-date="${escapeHtml(dayGroup.dateIso)}">До дня →</button>`
+            ? `<button type="button" class="btn btn-ghost btn-sm day-jump-btn" data-date="${escapeHtml(dayGroup.dateIso)}">${escapeHtml(t('schedule.toDay'))}</button>`
             : '';
 
           const canEdit = authState.permissions.canEdit;
@@ -334,8 +348,8 @@ function renderDeadlinesSidebar() {
                   ${
                     item.priority === 'high' || item.deadlineTime
                       ? `<div class="deadline-meta">
-                           <span>${item.deadlineTime ? `Час: ${escapeHtml(item.deadlineTime)}` : ''}</span>
-                           ${item.priority === 'high' ? '<span class="badge badge-high">Важливо</span>' : ''}
+                           <span>${item.deadlineTime ? escapeHtml(t('schedule.timeLabel', { time: item.deadlineTime })) : ''}</span>
+                           ${item.priority === 'high' ? `<span class="badge badge-high">${escapeHtml(t('schedule.important'))}</span>` : ''}
                          </div>`
                       : ''
                   }
@@ -375,6 +389,7 @@ function renderAll() {
     addBtn.hidden = !authState.permissions.canEdit;
   }
 
+  updateTodayHint();
   renderWeekBar(weekInfo);
   renderDayTabs(weekInfo, hwByDate);
   renderSchedule(weekInfo, hwByDate);
@@ -428,7 +443,7 @@ function getSelectedDayDate() {
 
 function openQuickModal(preselectedSubject = '', preselectedDate = '') {
   if (!authState.permissions.canEdit) {
-    showToast('Увійдіть з роллю Редактор або Адмін, щоб додавати ДЗ.');
+    showToast(t('toast.needEditorAdd'));
     return;
   }
 
@@ -456,7 +471,7 @@ function closeQuickModal() {
 
 async function handleToggleHomework(id, completed) {
   if (!authState.permissions.canEdit) {
-    showToast('Увійдіть як Редактор або Адмін, щоб змінювати статус.');
+    showToast(t('toast.needEditorStatus'));
     renderAll();
     return;
   }
@@ -464,7 +479,7 @@ async function handleToggleHomework(id, completed) {
     const updated = await updateHomework(id, { completed });
     state.homework = state.homework.map((item) => (item.id === id ? updated : item));
     renderAll();
-    showToast(completed ? 'Завдання виконано!' : 'Повернуто до активних');
+    showToast(completed ? t('toast.markedDone') : t('toast.markedActive'));
   } catch (err) {
     showToast(err.message);
   }
@@ -552,11 +567,15 @@ modalForm.addEventListener('submit', async (event) => {
     state.homework.sort((a, b) => a.deadline.localeCompare(b.deadline));
     closeQuickModal();
     renderAll();
-    showToast('Домашнє завдання додано');
+    showToast(t('toast.hwAdded'));
   } catch (err) {
     modalErrorEl.textContent = err.message;
     modalErrorEl.hidden = false;
   }
+});
+
+window.addEventListener('g4s:langchange', () => {
+  renderAll();
 });
 
 async function init() {
@@ -577,7 +596,7 @@ async function init() {
     renderAuthWidget(() => renderAll());
     renderAll();
   } catch (err) {
-    scheduleContainerEl.innerHTML = `<div class="card empty-state">Не вдалося завантажити дані: ${escapeHtml(err.message)}</div>`;
+    scheduleContainerEl.innerHTML = `<div class="card empty-state">${escapeHtml(t('schedule.loadError', { msg: err.message }))}</div>`;
   }
 }
 

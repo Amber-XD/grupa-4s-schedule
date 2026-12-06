@@ -2,13 +2,9 @@ import {
   escapeHtml,
   showToast,
   apiRequest,
-  updateNavActiveCount,
 } from './shared.js';
+import { t } from './i18n.js';
 
-/**
- * Global auth state shared between pages.
- * After calling initAuth(), currentUser is populated and the UI is patched.
- */
 export const authState = {
   currentUser: null,
   permissions: { canEdit: false, canDelete: false, canManageUsers: false },
@@ -51,14 +47,11 @@ export async function logoutUser() {
   authState.permissions = { canEdit: false, canDelete: false, canManageUsers: false };
 }
 
-const ROLE_LABELS = {
-  admin: 'Адмін',
-  editor: 'Редактор',
-  viewer: 'Спостерігач',
-};
-
 export function getRoleLabel(role) {
-  return ROLE_LABELS[role] || role;
+  if (role === 'admin') return t('auth.roleAdmin');
+  if (role === 'editor') return t('auth.roleEditor');
+  if (role === 'viewer') return t('auth.roleViewer');
+  return role;
 }
 
 function getRoleBadgeClass(role) {
@@ -67,10 +60,6 @@ function getRoleBadgeClass(role) {
   return 'badge-upcoming';
 }
 
-/**
- * Injects the auth widget into topbar (login/register button or user menu).
- * Call once per page after DOMContentLoaded + fetchMe().
- */
 export function renderAuthWidget(onAuthChange) {
   const container = document.getElementById('auth-widget');
   if (!container) return;
@@ -80,7 +69,7 @@ export function renderAuthWidget(onAuthChange) {
   if (!user) {
     container.innerHTML = `
       <button id="open-login-btn" type="button" class="btn btn-primary btn-sm">
-        Увійти
+        ${escapeHtml(t('auth.loginBtn'))}
       </button>
     `;
     document.getElementById('open-login-btn')?.addEventListener('click', () => {
@@ -92,15 +81,24 @@ export function renderAuthWidget(onAuthChange) {
         <span class="auth-avatar">${escapeHtml(user.username[0].toUpperCase())}</span>
         <span class="auth-username">${escapeHtml(user.username)}</span>
         <span class="badge ${getRoleBadgeClass(user.role)}">${escapeHtml(getRoleLabel(user.role))}</span>
-        ${user.role === 'admin' ? '<a href="/admin" class="btn btn-ghost btn-sm" title="Керування користувачами">👥</a>' : ''}
-        <button id="logout-btn" type="button" class="btn btn-ghost btn-sm" title="Вийти">Вийти</button>
+        ${user.role === 'admin' ? `<a href="/admin" class="btn btn-ghost btn-sm" title="${escapeHtml(t('auth.manageUsersTitle'))}">👥</a>` : ''}
+        <button id="logout-btn" type="button" class="btn btn-ghost btn-sm" title="${escapeHtml(t('auth.logoutBtn'))}">${escapeHtml(t('auth.logoutBtn'))}</button>
       </div>
     `;
     document.getElementById('logout-btn')?.addEventListener('click', async () => {
       await logoutUser();
-      showToast('Ви вийшли з акаунту');
+      showToast(t('toast.loggedOut'));
       renderAuthWidget(onAuthChange);
       onAuthChange?.();
+    });
+  }
+
+  if (!renderAuthWidget._langBound) {
+    renderAuthWidget._langBound = true;
+    window.addEventListener('g4s:langchange', () => {
+      renderAuthWidget(onAuthChange);
+      const existing = document.getElementById('auth-modal-backdrop');
+      if (existing) existing.remove();
     });
   }
 }
@@ -123,40 +121,40 @@ function openAuthModal(onAuthChange) {
   backdrop.innerHTML = `
     <div class="card modal-dialog auth-modal" role="dialog" aria-modal="true">
       <div class="modal-header">
-        <h3 id="auth-modal-title">Вхід в акаунт</h3>
-        <button id="close-auth-btn" type="button" class="btn btn-ghost btn-sm" aria-label="Закрити">✕</button>
+        <h3 id="auth-modal-title">${escapeHtml(t('auth.loginTitle'))}</h3>
+        <button id="close-auth-btn" type="button" class="btn btn-ghost btn-sm" aria-label="Close">✕</button>
       </div>
 
       <div class="auth-tabs">
-        <button type="button" class="pill-btn active" data-auth-tab="login">Увійти</button>
-        <button type="button" class="pill-btn" data-auth-tab="register">Зареєструватись</button>
+        <button type="button" class="pill-btn active" data-auth-tab="login">${escapeHtml(t('auth.tabLogin'))}</button>
+        <button type="button" class="pill-btn" data-auth-tab="register">${escapeHtml(t('auth.tabRegister'))}</button>
       </div>
 
       <form id="auth-login-form" class="auth-form-panel">
         <div class="form-group">
-          <label for="login-username">Логін</label>
+          <label for="login-username">${escapeHtml(t('auth.username'))}</label>
           <input id="login-username" name="username" type="text" autocomplete="username" required />
         </div>
         <div class="form-group">
-          <label for="login-password">Пароль</label>
+          <label for="login-password">${escapeHtml(t('auth.password'))}</label>
           <input id="login-password" name="password" type="password" autocomplete="current-password" required />
         </div>
         <p id="login-error" class="form-error" hidden></p>
-        <button type="submit" class="btn btn-primary" style="width:100%">Увійти</button>
+        <button type="submit" class="btn btn-primary" style="width:100%">${escapeHtml(t('auth.tabLogin'))}</button>
       </form>
 
       <form id="auth-register-form" class="auth-form-panel" hidden>
         <div class="form-group">
-          <label for="reg-username">Логін (3–24 символи)</label>
+          <label for="reg-username">${escapeHtml(t('auth.regUsername'))}</label>
           <input id="reg-username" name="username" type="text" autocomplete="username" required />
         </div>
         <div class="form-group">
-          <label for="reg-password">Пароль (мін. 6 символів)</label>
+          <label for="reg-password">${escapeHtml(t('auth.regPassword'))}</label>
           <input id="reg-password" name="password" type="password" autocomplete="new-password" required />
         </div>
         <p id="reg-error" class="form-error" hidden></p>
-        <button type="submit" class="btn btn-primary" style="width:100%">Зареєструватись</button>
-        <p class="auth-hint">Після реєстрації ваш акаунт отримає роль «Спостерігач».<br/>Попросіть адміна надати вам роль «Редактор» для додавання ДЗ.</p>
+        <button type="submit" class="btn btn-primary" style="width:100%">${escapeHtml(t('auth.tabRegister'))}</button>
+        <p class="auth-hint">${escapeHtml(t('auth.registerHint'))}</p>
       </form>
     </div>
   `;
@@ -182,7 +180,7 @@ function openAuthModal(onAuthChange) {
     }
     loginForm.hidden = tab !== 'login';
     registerForm.hidden = tab !== 'register';
-    title.textContent = tab === 'login' ? 'Вхід в акаунт' : 'Реєстрація';
+    title.textContent = tab === 'login' ? t('auth.loginTitle') : t('auth.registerTitle');
   });
 
   loginForm.addEventListener('submit', async (e) => {
@@ -195,7 +193,7 @@ function openAuthModal(onAuthChange) {
         backdrop.querySelector('#login-password').value
       );
       closeModal();
-      showToast(`Ласкаво просимо, ${authState.currentUser.username}!`);
+      showToast(t('toast.loggedIn', { user: authState.currentUser.username }));
       renderAuthWidget(onAuthChange);
       onAuthChange?.();
     } catch (err) {
@@ -214,7 +212,7 @@ function openAuthModal(onAuthChange) {
         backdrop.querySelector('#reg-password').value
       );
       closeModal();
-      showToast(`Акаунт створено! Ви увійшли як ${authState.currentUser.username}.`);
+      showToast(t('toast.registered', { user: authState.currentUser.username }));
       renderAuthWidget(onAuthChange);
       onAuthChange?.();
     } catch (err) {

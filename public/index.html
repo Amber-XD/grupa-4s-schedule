@@ -15,11 +15,15 @@
         if (saved === 'dark' || (!saved && prefersDark)) {
           document.documentElement.setAttribute('data-theme', 'dark');
         }
+        var lang = localStorage.getItem('g4s_lang');
+        if (lang && ['uk', 'en', 'ru', 'be'].indexOf(lang) !== -1) {
+          document.documentElement.lang = lang;
+        }
       })();
     </script>
     <link rel="stylesheet" href="/styles.css" />
   </head>
-  <body>
+  <body data-i18n-title="doc.scheduleTitle">
     <header class="topbar">
       <div class="topbar-inner">
         <a href="/" class="brand">
@@ -31,11 +35,17 @@
         </a>
 
         <nav class="nav-links" aria-label="Навігація">
-          <a href="/" class="nav-link active">Розклад</a>
+          <a href="/" class="nav-link active" data-i18n="nav.schedule">Розклад</a>
           <a href="/homework" class="nav-link">
-            ДЗ
+            <span data-i18n="nav.homeworkShort">ДЗ</span>
             <span id="nav-hw-count" class="nav-count">0</span>
           </a>
+          <select id="lang-select" class="lang-select" aria-label="Language">
+            <option value="uk">UA</option>
+            <option value="en">EN</option>
+            <option value="ru">RU</option>
+            <option value="be">BY</option>
+          </select>
           <button id="theme-toggle-btn" type="button" class="btn btn-ghost btn-sm theme-toggle-btn">🌙</button>
           <div id="auth-widget"></div>
         </nav>
@@ -45,34 +55,34 @@
     <main class="container">
       <section class="page-header">
         <div>
-          <h1>Розклад занять</h1>
-          <p id="today-hint">Завантаження розкладу...</p>
+          <h1 data-i18n="schedule.title">Розклад занять</h1>
+          <p id="today-hint" data-i18n="schedule.loadingHint">Завантаження розкладу...</p>
         </div>
-        <button id="open-add-hw-btn" type="button" class="btn btn-primary">+ Додати ДЗ</button>
+        <button id="open-add-hw-btn" type="button" class="btn btn-primary" data-i18n="common.addHw">+ Додати ДЗ</button>
       </section>
 
-      <section class="week-bar card" aria-label="Вибір тижня">
+      <section class="week-bar card">
         <div class="week-bar-left">
-          <button id="prev-week-btn" type="button" class="btn btn-secondary btn-sm">
+          <button id="prev-week-btn" type="button" class="btn btn-secondary btn-sm" data-i18n="schedule.prevWeek">
             ← Попередній тиждень
           </button>
-          <div id="week-label" class="week-label">Завантаження тижня...</div>
-          <button id="next-week-btn" type="button" class="btn btn-secondary btn-sm">
+          <div id="week-label" class="week-label">...</div>
+          <button id="next-week-btn" type="button" class="btn btn-secondary btn-sm" data-i18n="schedule.nextWeek">
             Наступний тиждень →
           </button>
         </div>
-        <button id="reset-week-btn" type="button" class="btn btn-ghost btn-sm" hidden>
+        <button id="reset-week-btn" type="button" class="btn btn-ghost btn-sm" hidden data-i18n="schedule.resetWeek">
           Повернутись до поточного тижня
         </button>
       </section>
 
-      <section class="day-toolbar" aria-label="Вибір дня тижня">
+      <section class="day-toolbar">
         <div id="day-tabs" class="day-tabs"></div>
         <div class="day-nav-arrows">
-          <button id="prev-day-btn" type="button" class="btn btn-secondary btn-sm" title="Попередній день">
+          <button id="prev-day-btn" type="button" class="btn btn-secondary btn-sm" data-i18n="schedule.prevDay">
             ← Попередній
           </button>
-          <button id="next-day-btn" type="button" class="btn btn-secondary btn-sm" title="Наступний день">
+          <button id="next-day-btn" type="button" class="btn btn-secondary btn-sm" data-i18n="schedule.nextDay">
             Наступний →
           </button>
         </div>
@@ -81,10 +91,10 @@
       <section class="schedule-layout">
         <div id="schedule-container"></div>
 
-        <aside class="card sidebar-panel" aria-label="Найближчі дедлайни">
+        <aside class="card sidebar-panel">
           <div class="panel-header">
-            <h2>Актуальні ДЗ та дедлайни</h2>
-            <a href="/homework" class="btn btn-ghost btn-sm">Усі ДЗ →</a>
+            <h2 data-i18n="schedule.deadlinesTitle">Актуальні ДЗ та дедлайни</h2>
+            <a href="/homework" class="btn btn-ghost btn-sm" data-i18n="schedule.allHwLink">Усі ДЗ →</a>
           </div>
           <div id="deadlines-container" class="deadline-list"></div>
         </aside>
@@ -94,44 +104,44 @@
     <div id="quick-hw-modal" class="modal-backdrop" hidden>
       <div class="card modal-dialog" role="dialog" aria-modal="true" aria-labelledby="quick-hw-title">
         <div class="modal-header">
-          <h3 id="quick-hw-title">Додати домашнє завдання</h3>
-          <button id="close-modal-btn" type="button" class="btn btn-ghost btn-sm" aria-label="Закрити">✕</button>
+          <h3 id="quick-hw-title" data-i18n="schedule.quickAddTitle">Додати домашнє завдання</h3>
+          <button id="close-modal-btn" type="button" class="btn btn-ghost btn-sm">✕</button>
         </div>
         <form id="quick-hw-form">
           <div class="form-group">
-            <label for="modal-subject">Предмет</label>
+            <label for="modal-subject" data-i18n="schedule.modalSubject">Предмет</label>
             <select id="modal-subject" name="subject" required></select>
           </div>
           <div class="form-group">
-            <label for="modal-title">Завдання</label>
-            <input id="modal-title" name="title" type="text" placeholder="Наприклад: Вправи 1–5 зі сторінки 30" required />
+            <label for="modal-title" data-i18n="schedule.modalTask">Завдання</label>
+            <input id="modal-title" name="title" type="text" data-i18n-placeholder="schedule.modalTaskPlaceholder" placeholder="Наприклад: Вправи 1–5 зі сторінки 30" required />
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label for="modal-deadline">Дедлайн (дата)</label>
+              <label for="modal-deadline" data-i18n="schedule.modalDeadlineDate">Дедлайн (дата)</label>
               <input id="modal-deadline" name="deadline" type="date" required />
             </div>
             <div class="form-group">
-              <label for="modal-time">Час (необов’язково)</label>
+              <label for="modal-time" data-i18n="schedule.modalDeadlineTime">Час (необов’язково)</label>
               <input id="modal-time" name="deadlineTime" type="time" />
             </div>
           </div>
           <div class="form-group">
-            <label for="modal-priority">Пріоритет</label>
+            <label for="modal-priority" data-i18n="schedule.modalPriority">Пріоритет</label>
             <select id="modal-priority" name="priority">
-              <option value="normal">Звичайний</option>
-              <option value="high">Високий</option>
-              <option value="low">Низький</option>
+              <option value="normal" data-i18n="common.priorityNormal">Звичайний</option>
+              <option value="high" data-i18n="common.priorityHigh">Високий</option>
+              <option value="low" data-i18n="common.priorityLow">Низький</option>
             </select>
           </div>
           <div class="form-group">
-            <label for="modal-notes">Нотатки (необов’язково)</label>
-            <textarea id="modal-notes" name="notes" rows="2" placeholder="Підручник, посилання, деталі..."></textarea>
+            <label for="modal-notes" data-i18n="schedule.modalNotes">Нотатки (необов’язково)</label>
+            <textarea id="modal-notes" name="notes" rows="2" data-i18n-placeholder="schedule.modalNotesPlaceholder" placeholder="Підручник, посилання, деталі..."></textarea>
           </div>
           <p id="modal-error" class="form-error" hidden></p>
           <div class="modal-actions">
-            <button id="cancel-modal-btn" type="button" class="btn btn-secondary">Скасувати</button>
-            <button type="submit" class="btn btn-primary">Зберегти ДЗ</button>
+            <button id="cancel-modal-btn" type="button" class="btn btn-secondary" data-i18n="common.cancel">Скасувати</button>
+            <button type="submit" class="btn btn-primary" data-i18n="schedule.saveHw">Зберегти ДЗ</button>
           </div>
         </form>
       </div>

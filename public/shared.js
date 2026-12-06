@@ -1,3 +1,5 @@
+import { applyStaticTranslations, getLang, getLangLocaleData, setLang, t } from './i18n.js';
+
 export function escapeHtml(value) {
   return String(value ?? '')
     .replaceAll('&', '&amp;')
@@ -29,31 +31,6 @@ export function parseLocalDate(isoDate) {
   return new Date(year, month - 1, day);
 }
 
-const UK_MONTHS = [
-  'січ.',
-  'лют.',
-  'бер.',
-  'квіт.',
-  'трав.',
-  'черв.',
-  'лип.',
-  'серп.',
-  'вер.',
-  'жовт.',
-  'лист.',
-  'груд.',
-];
-
-const UK_WEEKDAYS = [
-  'Неділя',
-  'Понеділок',
-  'Вівторок',
-  'Середа',
-  'Четвер',
-  'П’ятниця',
-  'Субота',
-];
-
 export function formatShortNumericDate(isoDate) {
   const date = parseLocalDate(isoDate);
   if (Number.isNaN(date.getTime())) return isoDate;
@@ -66,14 +43,16 @@ export function formatDeadlineDate(isoDate, deadlineTime = '') {
   if (!isoDate) return '';
   const date = parseLocalDate(isoDate);
   if (Number.isNaN(date.getTime())) return isoDate;
-  const formatted = `${date.getDate()} ${UK_MONTHS[date.getMonth()]}`;
+  const { months } = getLangLocaleData();
+  const formatted = `${date.getDate()} ${months[date.getMonth()]}`;
   return deadlineTime ? `${formatted}, ${deadlineTime}` : formatted;
 }
 
 export function formatDayHeading(isoDate) {
   const date = parseLocalDate(isoDate);
   if (Number.isNaN(date.getTime())) return isoDate;
-  return `${UK_WEEKDAYS[date.getDay()]}, ${date.getDate()} ${UK_MONTHS[date.getMonth()]}`;
+  const { weekdays, months } = getLangLocaleData();
+  return `${weekdays[date.getDay()]}, ${date.getDate()} ${months[date.getMonth()]}`;
 }
 
 /**
@@ -115,10 +94,11 @@ export function getWeekInfo(weekOffset = 0, baseMonday = getBaseSchoolMonday()) 
     datesByDayIndex[i + 1] = formatIsoDate(dayDate);
   }
 
+  const { months } = getLangLocaleData();
   const sameMonth = monday.getMonth() === friday.getMonth();
   const rangeLabel = sameMonth
-    ? `${monday.getDate()}–${friday.getDate()} ${UK_MONTHS[friday.getMonth()]} ${friday.getFullYear()}`
-    : `${monday.getDate()} ${UK_MONTHS[monday.getMonth()]} – ${friday.getDate()} ${UK_MONTHS[friday.getMonth()]} ${friday.getFullYear()}`;
+    ? `${monday.getDate()}–${friday.getDate()} ${months[friday.getMonth()]} ${friday.getFullYear()}`
+    : `${monday.getDate()} ${months[monday.getMonth()]} – ${friday.getDate()} ${months[friday.getMonth()]} ${friday.getFullYear()}`;
 
   return {
     weekOffset,
@@ -137,13 +117,16 @@ export function getWeekBucketLabel(isoDate) {
     (targetMonday.getTime() - todayMonday.getTime()) / (1000 * 60 * 60 * 24 * 7)
   );
 
-  if (diffWeeks < 0) return 'Попередні тижні';
-  if (diffWeeks === 0) return 'Цей тиждень';
-  if (diffWeeks === 1) return 'Наступний тиждень';
+  if (diffWeeks < 0) return t('week.prev');
+  if (diffWeeks === 0) return t('week.current');
+  if (diffWeeks === 1) return t('week.next');
 
+  const { months } = getLangLocaleData();
   const friday = new Date(targetMonday);
   friday.setDate(targetMonday.getDate() + 4);
-  return `Тиждень ${targetMonday.getDate()} ${UK_MONTHS[targetMonday.getMonth()]} – ${friday.getDate()} ${UK_MONTHS[friday.getMonth()]}`;
+  return t('week.range', {
+    range: `${targetMonday.getDate()} ${months[targetMonday.getMonth()]} – ${friday.getDate()} ${months[friday.getMonth()]}`,
+  });
 }
 
 export function groupHomeworkByWeekAndDay(items, baseMonday = getBaseSchoolMonday()) {
@@ -183,7 +166,7 @@ export function groupHomeworkByWeekAndDay(items, baseMonday = getBaseSchoolMonda
 export function getDeadlineMeta(isoDate, deadlineTime = '', completed = false) {
   if (completed) {
     return {
-      label: 'Виконано',
+      label: t('deadline.done'),
       badgeClass: 'badge-done',
       isUrgent: false,
       diffDays: 999,
@@ -195,9 +178,8 @@ export function getDeadlineMeta(isoDate, deadlineTime = '', completed = false) {
   const diffDays = Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 
   if (diffDays < 0) {
-    const overdueDays = Math.abs(diffDays);
     return {
-      label: `Прострочено (${overdueDays} дн.)`,
+      label: t('deadline.overdue', { n: Math.abs(diffDays) }),
       badgeClass: 'badge-overdue',
       isUrgent: true,
       diffDays,
@@ -205,7 +187,7 @@ export function getDeadlineMeta(isoDate, deadlineTime = '', completed = false) {
   }
   if (diffDays === 0) {
     return {
-      label: deadlineTime ? `Сьогодні о ${deadlineTime}` : 'Сьогодні',
+      label: deadlineTime ? t('deadline.todayAt', { time: deadlineTime }) : t('deadline.today'),
       badgeClass: 'badge-urgent',
       isUrgent: true,
       diffDays,
@@ -213,7 +195,7 @@ export function getDeadlineMeta(isoDate, deadlineTime = '', completed = false) {
   }
   if (diffDays === 1) {
     return {
-      label: deadlineTime ? `Завтра о ${deadlineTime}` : 'Завтра',
+      label: deadlineTime ? t('deadline.tomorrowAt', { time: deadlineTime }) : t('deadline.tomorrow'),
       badgeClass: 'badge-urgent',
       isUrgent: true,
       diffDays,
@@ -221,14 +203,14 @@ export function getDeadlineMeta(isoDate, deadlineTime = '', completed = false) {
   }
   if (diffDays <= 3) {
     return {
-      label: `Через ${diffDays} дн.`,
+      label: t('deadline.inDays', { n: diffDays }),
       badgeClass: 'badge-soon',
       isUrgent: true,
       diffDays,
     };
   }
   return {
-    label: `Через ${diffDays} дн.`,
+    label: t('deadline.inDays', { n: diffDays }),
     badgeClass: 'badge-upcoming',
     isUrgent: false,
     diffDays,
@@ -264,7 +246,7 @@ export async function apiRequest(url, options = {}) {
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(data.error || 'Помилка запиту до сервера');
+    throw new Error(data.error || t('toast.requestError'));
   }
   return data;
 }
@@ -313,7 +295,7 @@ export function initThemeToggle() {
   const updateIcon = () => {
     const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
     btn.textContent = isDark ? '☀️' : '🌙';
-    btn.title = isDark ? 'Увімкнути світлу тему' : 'Увімкнути темну тему';
+    btn.title = isDark ? t('theme.toLight') : t('theme.toDark');
     btn.setAttribute('aria-label', btn.title);
   };
 
@@ -330,13 +312,36 @@ export function initThemeToggle() {
     }
     updateIcon();
   });
+
+  window.addEventListener('g4s:langchange', updateIcon);
+}
+
+export function initLangSelector() {
+  if (typeof document === 'undefined') return;
+
+  setLang(getLang());
+  applyStaticTranslations();
+
+  const select = document.getElementById('lang-select');
+  if (!select) return;
+
+  select.value = getLang();
+  select.addEventListener('change', () => {
+    setLang(select.value);
+    applyStaticTranslations();
+    window.dispatchEvent(new CustomEvent('g4s:langchange', { detail: { lang: select.value } }));
+  });
 }
 
 if (typeof document !== 'undefined') {
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initThemeToggle);
-  } else {
+  const initControls = () => {
     initThemeToggle();
+    initLangSelector();
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initControls);
+  } else {
+    initControls();
   }
 }
 

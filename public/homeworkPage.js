@@ -15,6 +15,7 @@ import {
   updateNavActiveCount,
 } from './shared.js';
 import { authState, fetchMe, renderAuthWidget } from './authUI.js';
+import { t } from './i18n.js';
 
 const baseSchoolMonday = getBaseSchoolMonday();
 
@@ -62,7 +63,9 @@ function populateSubjects() {
 
   subjectSelect.innerHTML = optionsHtml;
   editSubjectSelect.innerHTML = optionsHtml;
-  filterSubjectSelect.innerHTML = `<option value="">Усі предмети</option>${optionsHtml}`;
+  const prevFilter = filterSubjectSelect.value;
+  filterSubjectSelect.innerHTML = `<option value="">${escapeHtml(t('hw.allSubjects'))}</option>${optionsHtml}`;
+  filterSubjectSelect.value = prevFilter;
 }
 
 function renderStats() {
@@ -121,20 +124,20 @@ function renderHomeworkCard(item) {
           <div class="hw-item-badges">
             <span class="hw-subject-tag">${escapeHtml(item.subject)}</span>
             <span class="badge ${meta.badgeClass}">${escapeHtml(meta.label)}</span>
-            ${item.priority === 'high' ? '<span class="badge badge-high">Високий пріоритет</span>' : ''}
+            ${item.priority === 'high' ? `<span class="badge badge-high">${escapeHtml(t('common.priorityHighBadge'))}</span>` : ''}
           </div>
           <div class="hw-item-title">${escapeHtml(item.title)}</div>
           ${item.notes ? `<p class="hw-item-notes">${escapeHtml(item.notes)}</p>` : ''}
           <div class="hw-item-deadline">
-            Дедлайн: ${escapeHtml(formatDeadlineDate(item.deadline, item.deadlineTime))}
-            ${item.createdBy ? ` · додав ${escapeHtml(item.createdBy)}` : ''}
+            ${escapeHtml(t('hw.deadlinePrefix'))} ${escapeHtml(formatDeadlineDate(item.deadline, item.deadlineTime))}
+            ${item.createdBy ? ` · ${escapeHtml(t('hw.addedBy', { user: item.createdBy }))}` : ''}
           </div>
         </div>
       </div>
 
       <div class="hw-item-actions">
-        ${canEdit ? `<button type="button" class="btn btn-ghost btn-sm edit-hw-btn" data-id="${item.id}">Редагувати</button>` : ''}
-        ${canDelete ? `<button type="button" class="btn btn-danger-ghost btn-sm delete-hw-btn" data-id="${item.id}">Видалити</button>` : ''}
+        ${canEdit ? `<button type="button" class="btn btn-ghost btn-sm edit-hw-btn" data-id="${item.id}">${escapeHtml(t('common.edit'))}</button>` : ''}
+        ${canDelete ? `<button type="button" class="btn btn-danger-ghost btn-sm delete-hw-btn" data-id="${item.id}">${escapeHtml(t('common.delete'))}</button>` : ''}
       </div>
     </article>
   `;
@@ -175,7 +178,7 @@ function renderList() {
   if (filtered.length === 0) {
     hwListEl.innerHTML = `
       <div class="empty-state">
-        Завдань за обраними фільтрами не знайдено.
+        ${escapeHtml(t('hw.emptyFiltered'))}
       </div>
     `;
     return;
@@ -191,7 +194,7 @@ function renderList() {
   if (completedFiltered.length > 0) {
     sections.push(`
       <section class="week-group">
-        <div class="week-group-title">Виконані (${completedFiltered.length})</div>
+        <div class="week-group-title">${escapeHtml(t('hw.completedGroup', { n: completedFiltered.length }))}</div>
         <div class="hw-items">
           ${completedFiltered.map(renderHomeworkCard).join('')}
         </div>
@@ -243,7 +246,7 @@ createForm.addEventListener('submit', async (event) => {
     prioritySelect.value = 'normal';
     notesInput.value = '';
     renderAll();
-    showToast('Домашнє завдання додано');
+    showToast(t('toast.hwAdded'));
   } catch (err) {
     createErrorEl.textContent = err.message;
     createErrorEl.hidden = false;
@@ -278,7 +281,7 @@ hwListEl.addEventListener('change', async (event) => {
     const updated = await updateHomework(id, { completed: checkbox.checked });
     state.homework = state.homework.map((item) => (item.id === id ? updated : item));
     renderAll();
-    showToast(checkbox.checked ? 'Позначено виконаним' : 'Повернуто до активних');
+    showToast(checkbox.checked ? t('toast.markedDone') : t('toast.markedActive'));
   } catch (err) {
     showToast(err.message);
   }
@@ -300,7 +303,7 @@ hwListEl.addEventListener('click', async (event) => {
       await deleteHomework(id);
       state.homework = state.homework.filter((item) => item.id !== id);
       renderAll();
-      showToast('Завдання видалено');
+      showToast(t('toast.hwDeleted'));
     } catch (err) {
       showToast(err.message);
     }
@@ -335,7 +338,7 @@ editForm.addEventListener('submit', async (event) => {
     state.homework = state.homework.map((item) => (item.id === id ? updated : item));
     closeEditModal();
     renderAll();
-    showToast('Зміни збережено');
+    showToast(t('toast.hwUpdated'));
   } catch (err) {
     editErrorEl.textContent = err.message;
     editErrorEl.hidden = false;
@@ -379,5 +382,10 @@ async function init() {
     hwListEl.innerHTML = `<div class="empty-state">Не вдалося завантажити дані: ${escapeHtml(err.message)}</div>`;
   }
 }
+
+window.addEventListener('g4s:langchange', () => {
+  populateSubjects();
+  renderAll();
+});
 
 init();

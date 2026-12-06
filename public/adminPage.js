@@ -1,55 +1,50 @@
-import { escapeHtml, apiRequest, showToast, renderSkeletonHomeworkItems } from './shared.js';
+import { escapeHtml, apiRequest, showToast } from './shared.js';
 import { authState, fetchMe, getRoleLabel, renderAuthWidget } from './authUI.js';
+import { t } from './i18n.js';
 
 const usersContainer = document.getElementById('users-container');
-
-function showSkeleton() {
-  usersContainer.innerHTML = `
-    <div class="skeleton skeleton-title" style="width: 30%; margin-bottom: 16px;"></div>
-    ${renderSkeletonHomeworkItems(5)}
-  `;
-}
+let lastUsers = [];
 
 function renderUsers(users) {
   if (!authState.permissions.canManageUsers) {
     usersContainer.innerHTML = `
-      <div class="empty-state animate-fade-slide-up">
-        <p>Ця сторінка доступна лише адміністратору.</p>
-        <a href="/" class="btn btn-primary" style="margin-top:10px">На головну</a>
+      <div class="empty-state">
+        <p>${escapeHtml(t('admin.onlyAdmin'))}</p>
+        <a href="/" class="btn btn-primary" style="margin-top:10px">${escapeHtml(t('admin.toHome'))}</a>
       </div>
     `;
     return;
   }
 
   usersContainer.innerHTML = `
-    <h2 style="margin:0 0 14px" class="animate-fade-slide-up">Користувачі (${users.length})</h2>
+    <h2 style="margin:0 0 14px">${escapeHtml(t('admin.usersCount', { n: users.length }))}</h2>
     <div class="hw-items">
       ${users
         .map(
-          (u, index) => `
-            <div class="hw-item animate-fade-slide-up stagger-${(index % 8) + 1}" data-user-id="${u.id}">
+          (u) => `
+            <div class="hw-item" data-user-id="${u.id}">
               <div class="hw-item-left">
                 <div>
                   <div class="hw-item-badges">
                     <span class="hw-subject-tag">${escapeHtml(getRoleLabel(u.role))}</span>
                   </div>
                   <div class="hw-item-title">${escapeHtml(u.username)}</div>
-                  <div class="hw-item-deadline">Зареєстровано: ${escapeHtml(u.createdAt || '—')}</div>
+                  <div class="hw-item-deadline">${escapeHtml(t('admin.registeredAt', { date: u.createdAt || '—' }))}</div>
                 </div>
               </div>
               <div class="hw-item-actions">
                 ${
                   u.role !== 'admin'
                     ? `
-                      <select class="role-select" data-user-id="${u.id}" style="font-size:0.85rem; padding:8px 10px; border-radius:8px; border:1px solid var(--border-strong); min-height: 40px;">
-                        <option value="viewer" ${u.role === 'viewer' ? 'selected' : ''}>Спостерігач</option>
-                        <option value="editor" ${u.role === 'editor' ? 'selected' : ''}>Редактор</option>
+                      <select class="role-select" data-user-id="${u.id}" style="font-size:0.85rem; padding:4px 8px; border-radius:8px; border:1px solid var(--border-strong);">
+                        <option value="viewer" ${u.role === 'viewer' ? 'selected' : ''}>${escapeHtml(t('auth.roleViewer'))}</option>
+                        <option value="editor" ${u.role === 'editor' ? 'selected' : ''}>${escapeHtml(t('auth.roleEditor'))}</option>
                       </select>
-                      <button type="button" class="btn btn-danger-ghost btn-sm delete-user-btn" data-user-id="${u.id}" style="min-height: 40px;">
-                        Видалити
+                      <button type="button" class="btn btn-danger-ghost btn-sm delete-user-btn" data-user-id="${u.id}">
+                        ${escapeHtml(t('common.delete'))}
                       </button>
                     `
-                    : '<span style="font-size:0.85rem; color:var(--text-muted);">Головний адмін</span>'
+                    : `<span style="font-size:0.85rem; color:var(--text-muted);">${escapeHtml(t('admin.mainAdmin'))}</span>`
                 }
               </div>
             </div>
@@ -61,12 +56,17 @@ function renderUsers(users) {
 }
 
 async function loadUsers() {
+  if (!authState.permissions.canManageUsers) {
+    lastUsers = [];
+    renderUsers([]);
+    return;
+  }
   try {
     const data = await apiRequest('/api/users');
-    renderUsers(data.users);
+    lastUsers = data.users;
+    renderUsers(lastUsers);
   } catch (err) {
-    usersContainer.innerHTML = `<div class="empty-state animate-fade-slide-up">${escapeHtml(err.message)}</div>`;
-    showToast(err.message, 'error');
+    usersContainer.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
   }
 }
 
@@ -80,10 +80,10 @@ usersContainer.addEventListener('change', async (e) => {
       method: 'PATCH',
       body: JSON.stringify({ role: newRole }),
     });
-    showToast(`Роль змінено на «${getRoleLabel(newRole)}»`, 'success');
+    showToast(t('toast.roleChanged', { role: getRoleLabel(newRole) }));
     await loadUsers();
   } catch (err) {
-    showToast(err.message, 'error');
+    showToast(err.message);
   }
 });
 
@@ -91,18 +91,21 @@ usersContainer.addEventListener('click', async (e) => {
   const deleteBtn = e.target.closest('.delete-user-btn');
   if (!deleteBtn) return;
   const userId = Number(deleteBtn.dataset.userId);
-  if (!confirm('Ви точно хочете видалити цього користувача?')) return;
+  if (!confirm(t('admin.confirmDeleteUser'))) return;
   try {
     await apiRequest(`/api/users/${userId}`, { method: 'DELETE' });
-    showToast('Користувача видалено', 'success');
+    showToast(t('toast.userDeleted'));
     await loadUsers();
   } catch (err) {
-    showToast(err.message, 'error');
+    showToast(err.message);
   }
 });
 
+window.addEventListener('g4s:langchange', () => {
+  renderUsers(lastUsers);
+});
+
 async function init() {
-  showSkeleton();
   await fetchMe();
   renderAuthWidget(() => {
     loadUsers();
