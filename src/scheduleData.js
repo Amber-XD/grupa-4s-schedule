@@ -212,3 +212,86 @@ export const SUBJECTS = Array.from(
     )
   )
 );
+
+export const ACADEMIC_CALENDAR = [
+  {
+    id: 'free-nov-2',
+    startDate: '2026-11-02',
+    endDate: '2026-11-02',
+    category: 'dayOff',
+    semester: 1,
+    plLabel: 'Dzień wolny od zajęć',
+  },
+  {
+    id: 'free-nov-11',
+    startDate: '2026-11-11',
+    endDate: '2026-11-11',
+    category: 'dayOff',
+    semester: 1,
+    plLabel: 'Dzień wolny od zajęć',
+  },
+  {
+    id: 'dec-cancelled-16-18',
+    startDate: '2026-12-16',
+    endDate: '2026-12-18',
+    category: 'cancelled',
+    semester: 1,
+    plLabel: 'Zajęcia odwołane',
+  },
+  {
+    id: 'winter-christmas-break',
+    startDate: '2026-12-21',
+    endDate: '2027-01-10',
+    category: 'holiday',
+    semester: 1,
+    plLabel: 'Przerwa świąteczna',
+  },
+  {
+    id: 'mid-session-break',
+    startDate: '2027-02-03',
+    endDate: '2027-02-07',
+    category: 'midBreak',
+    semester: 1,
+    plLabel: 'Przerwa międzysemestralna',
+  },
+  {
+    id: 'easter-break',
+    startDate: '2027-03-25',
+    endDate: '2027-03-30',
+    category: 'holiday',
+    semester: 2,
+    plLabel: 'Przerwa świąteczna',
+  },
+  {
+    id: 'free-may-3',
+    startDate: '2027-05-03',
+    endDate: '2027-05-03',
+    category: 'dayOff',
+    semester: 2,
+    plLabel: 'Dzień wolny od zajęć',
+  },
+  {
+    id: 'free-may-27-28',
+    startDate: '2027-05-27',
+    endDate: '2027-05-28',
+    category: 'dayOff',
+    semester: 2,
+    plLabel: 'Dni wolne od zajęć',
+  },
+  {
+    id: 'summer-exam-session',
+    startDate: '2027-06-02',
+    endDate: '2027-06-11',
+    category: 'session',
+    semester: 2,
+    plLabel: 'Sesja egzaminacyjna',
+  },
+  {
+    id: 'summer-retake-session',
+    startDate: '2027-06-14',
+    endDate: '2027-06-30',
+    category: 'retake',
+    semester: 2,
+    plLabel: 'Sesja poprawkowa',
+  },
+];

@@ -18,6 +18,7 @@ function addDays(baseDate, offsetDays) {
 }
 
 const VALID_PRIORITIES = new Set(['low', 'normal', 'high']);
+const VALID_KINDS = new Set(['hw', 'test', 'colloquium', 'exam', 'project']);
 const VALID_ASSIGNABLE_ROLES = new Set(['viewer', 'editor']);
 
 /**
@@ -82,6 +83,8 @@ export async function initializeDatabase(
       deadline TEXT NOT NULL,
       deadline_time TEXT NOT NULL DEFAULT '',
       priority TEXT NOT NULL DEFAULT 'normal',
+      kind TEXT NOT NULL DEFAULT 'hw',
+      optional INTEGER NOT NULL DEFAULT 0,
       completed INTEGER NOT NULL DEFAULT 0,
       created_by TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -90,6 +93,8 @@ export async function initializeDatabase(
   `);
 
   await ensureColumn(client, 'homework', 'created_by', "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn(client, 'homework', 'kind', "TEXT NOT NULL DEFAULT 'hw'");
+  await ensureColumn(client, 'homework', 'optional', 'INTEGER NOT NULL DEFAULT 0');
 
   await client.execute(`
     CREATE TABLE IF NOT EXISTS users (
@@ -221,6 +226,8 @@ function mapHomeworkRow(row) {
     deadline: String(row.deadline),
     deadlineTime: String(row.deadline_time ?? ''),
     priority: String(row.priority || 'normal'),
+    kind: VALID_KINDS.has(row.kind) ? String(row.kind) : 'hw',
+    optional: Boolean(Number(row.optional)),
     completed: Boolean(Number(row.completed)),
     createdBy: String(row.created_by ?? ''),
     createdAt: String(row.created_at ?? ''),
@@ -282,6 +289,8 @@ export class HomeworkRepository {
     const deadline = String(payload.deadline ?? '').trim();
     const deadlineTime = String(payload.deadlineTime ?? '').trim();
     const priority = VALID_PRIORITIES.has(payload.priority) ? payload.priority : 'normal';
+    const kind = VALID_KINDS.has(payload.kind) ? payload.kind : 'hw';
+    const optional = payload.optional ? 1 : 0;
 
     if (!subject) return { error: 'Оберіть предмет.' };
     if (!title) return { error: 'Вкажіть назву завдання.' };
@@ -293,9 +302,9 @@ export class HomeworkRepository {
     }
 
     const result = await this.client.execute({
-      sql: `INSERT INTO homework (subject, title, notes, deadline, deadline_time, priority, completed, created_by)
-            VALUES (?, ?, ?, ?, ?, ?, 0, ?)`,
-      args: [subject, title, notes, deadline, deadlineTime, priority, username],
+      sql: `INSERT INTO homework (subject, title, notes, deadline, deadline_time, priority, kind, optional, completed, created_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+      args: [subject, title, notes, deadline, deadlineTime, priority, kind, optional, username],
     });
 
     return { item: await this.getById(Number(result.lastInsertRowid)) };
@@ -321,6 +330,14 @@ export class HomeworkRepository {
           ? payload.priority
           : existing.priority
         : existing.priority;
+    const nextKind =
+      payload.kind !== undefined
+        ? VALID_KINDS.has(payload.kind)
+          ? payload.kind
+          : existing.kind
+        : existing.kind;
+    const nextOptional =
+      payload.optional !== undefined ? (payload.optional ? 1 : 0) : existing.optional ? 1 : 0;
     const nextCompleted =
       payload.completed !== undefined ? (payload.completed ? 1 : 0) : existing.completed ? 1 : 0;
 
@@ -336,7 +353,7 @@ export class HomeworkRepository {
     await this.client.execute({
       sql: `UPDATE homework
             SET subject = ?, title = ?, notes = ?, deadline = ?, deadline_time = ?,
-                priority = ?, completed = ?, updated_at = datetime('now')
+                priority = ?, kind = ?, optional = ?, completed = ?, updated_at = datetime('now')
             WHERE id = ?`,
       args: [
         nextSubject,
@@ -345,6 +362,8 @@ export class HomeworkRepository {
         nextDeadline,
         nextDeadlineTime,
         nextPriority,
+        nextKind,
+        nextOptional,
         nextCompleted,
         id,
       ],

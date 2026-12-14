@@ -51,6 +51,12 @@
   display: none !important;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif;
@@ -766,6 +772,135 @@ textarea {
   color: var(--danger);
 }
 
+.badge-optional {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px dashed var(--border-strong);
+}
+
+.badge-kind-test {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.badge-kind-colloquium {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+
+.badge-kind-exam {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.badge-kind-project {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+:root[data-theme='dark'] .badge-kind-test {
+  background: rgba(251, 191, 36, 0.18);
+  color: #fcd34d;
+}
+
+:root[data-theme='dark'] .badge-kind-colloquium {
+  background: rgba(167, 139, 250, 0.18);
+  color: #c4b5fd;
+}
+
+:root[data-theme='dark'] .badge-kind-exam {
+  background: rgba(248, 113, 113, 0.18);
+  color: #fca5a5;
+}
+
+:root[data-theme='dark'] .badge-kind-project {
+  background: rgba(56, 189, 248, 0.18);
+  color: #7dd3fc;
+}
+
+.is-optional {
+  border-style: dashed;
+  opacity: 0.9;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.checkbox-row input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+}
+
+.holiday-banner {
+  padding: 20px 18px;
+  background: var(--surface-muted);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.holiday-banner-title {
+  font-weight: 800;
+  font-size: 1rem;
+  color: var(--accent-dark);
+}
+
+.holiday-banner-sub {
+  font-size: 0.86rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.day-tab-holiday {
+  font-size: 0.78rem;
+}
+
+.calendar-card {
+  margin-top: 18px;
+  padding: 18px;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.calendar-item {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.calendar-item-dates {
+  font-weight: 800;
+  font-size: 0.86rem;
+  color: var(--accent-dark);
+}
+
+.calendar-item-label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.calendar-item-sem {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
 /* Homework page */
 .stats-grid {
   display: grid;
@@ -1327,12 +1462,17 @@ textarea:focus {
   }
 
   .topbar-inner {
+    flex-direction: column;
+    align-items: stretch;
     padding: 8px 12px;
     gap: 8px;
   }
 
   .nav-links {
-    gap: 4px;
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px;
   }
 
   .nav-link {
@@ -1360,11 +1500,21 @@ textarea:focus {
   }
 
   .week-bar-left {
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .week-bar-left .btn {
+    padding: 7px 8px;
+    font-size: 0.8rem;
   }
 
   .week-label {
-    font-size: 0.85rem;
+    grid-column: 1 / -1;
+    order: -1;
+    font-size: 0.88rem;
     text-align: center;
   }
 

@@ -8,8 +8,10 @@ import {
   formatShortNumericDate,
   getBaseSchoolMonday,
   getDeadlineMeta,
+  getKindBadgeHtml,
   getMondayForDate,
   getOffsetIsoDate,
+  getOptionalBadgeHtml,
   getTodayIsoDate,
   getWeekInfo,
   groupHomeworkByWeekAndDay,
@@ -28,6 +30,7 @@ const baseSchoolMonday = getBaseSchoolMonday();
 const state = {
   days: [],
   subjects: [],
+  calendar: [],
   homework: [],
   weekOffset: 0,
   selectedDay: 'monday',
@@ -41,6 +44,7 @@ const resetWeekBtn = document.getElementById('reset-week-btn');
 
 const dayTabsEl = document.getElementById('day-tabs');
 const scheduleContainerEl = document.getElementById('schedule-container');
+const calendarSectionEl = document.getElementById('calendar-section');
 const deadlinesContainerEl = document.getElementById('deadlines-container');
 const todayHintEl = document.getElementById('today-hint');
 const prevDayBtn = document.getElementById('prev-day-btn');
@@ -52,7 +56,9 @@ const modalSubjectEl = document.getElementById('modal-subject');
 const modalTitleEl = document.getElementById('modal-title');
 const modalDeadlineEl = document.getElementById('modal-deadline');
 const modalTimeEl = document.getElementById('modal-time');
+const modalKindEl = document.getElementById('modal-kind');
 const modalPriorityEl = document.getElementById('modal-priority');
+const modalOptionalEl = document.getElementById('modal-optional');
 const modalNotesEl = document.getElementById('modal-notes');
 const modalErrorEl = document.getElementById('modal-error');
 
@@ -97,6 +103,17 @@ function renderWeekBar(weekInfo) {
   resetWeekBtn.hidden = state.weekOffset === 0;
 }
 
+function getHolidayForDate(isoDate) {
+  return state.calendar.find((item) => isoDate >= item.startDate && isoDate <= item.endDate) || null;
+}
+
+function formatCalendarRange(item) {
+  if (item.startDate === item.endDate) {
+    return formatDeadlineDate(item.startDate);
+  }
+  return `${formatDeadlineDate(item.startDate)} – ${formatDeadlineDate(item.endDate)}`;
+}
+
 function renderDayTabs(weekInfo, hwByDate) {
   const tabsHtml = state.days
     .map((day) => {
@@ -104,6 +121,7 @@ function renderDayTabs(weekInfo, hwByDate) {
       const isActive = state.selectedDay === day.key;
       const isToday = dayDate === state.todayIso;
       const dayHwCount = (hwByDate.get(dayDate) || []).length;
+      const holiday = getHolidayForDate(dayDate);
       const label = getDayLabel(day.key, day.ukName, day.shortUk);
 
       return `
@@ -115,6 +133,7 @@ function renderDayTabs(weekInfo, hwByDate) {
           ${isToday ? '<span class="today-dot"></span>' : ''}
           <span>${escapeHtml(label.short)} · ${escapeHtml(label.name)}</span>
           <span class="day-tab-date">${escapeHtml(formatShortNumericDate(dayDate))}</span>
+          ${holiday ? '<span class="day-tab-holiday" title="Немає занять">🏖️</span>' : ''}
           ${dayHwCount > 0 ? `<span class="day-tab-hw-badge">${dayHwCount}</span>` : ''}
         </button>
       `;
@@ -144,7 +163,7 @@ function renderInlineHomeworkItems(items) {
     .map((hw) => {
       const meta = getDeadlineMeta(hw.deadline, hw.deadlineTime, hw.completed);
       return `
-        <div class="inline-hw-item">
+        <div class="inline-hw-item ${hw.optional ? 'is-optional' : ''}">
           <label class="inline-hw-left">
             ${
               canEdit
@@ -156,6 +175,8 @@ function renderInlineHomeworkItems(items) {
                   />`
                 : ''
             }
+            ${getKindBadgeHtml(hw.kind)}
+            ${getOptionalBadgeHtml(hw.optional)}
             <span class="inline-hw-title">${escapeHtml(hw.title)}</span>
           </label>
           <span class="badge ${meta.badgeClass}">
@@ -179,10 +200,11 @@ function renderSchedule(weekInfo, hwByDate) {
     .map((day) => {
       const dayDate = weekInfo.datesByDayIndex[day.dayIndex];
       const dayHomework = hwByDate.get(dayDate) || [];
+      const holiday = getHolidayForDate(dayDate);
       const daySubjects = new Set(
         day.entries.filter((e) => e.type === 'class').map((e) => e.subject)
       );
-      const classCount = daySubjects.size;
+      const classCount = holiday ? 0 : daySubjects.size;
 
       const rowsHtml = day.entries
         .map((entry) => {
@@ -234,7 +256,9 @@ function renderSchedule(weekInfo, hwByDate) {
         })
         .join('');
 
-      const offScheduleHomework = dayHomework.filter((hw) => !daySubjects.has(hw.subject));
+      const offScheduleHomework = holiday
+        ? dayHomework
+        : dayHomework.filter((hw) => !daySubjects.has(hw.subject));
       const extraDayHwHtml =
         offScheduleHomework.length > 0
           ? `
@@ -245,7 +269,7 @@ function renderSchedule(weekInfo, hwByDate) {
                   .map((hw) => {
                     const meta = getDeadlineMeta(hw.deadline, hw.deadlineTime, hw.completed);
                     return `
-                      <div class="inline-hw-item">
+                      <div class="inline-hw-item ${hw.optional ? 'is-optional' : ''}">
                         <label class="inline-hw-left">
                           ${
                             canEdit
@@ -258,6 +282,8 @@ function renderSchedule(weekInfo, hwByDate) {
                               : ''
                           }
                           <span class="hw-subject-tag">${escapeHtml(hw.subject)}</span>
+                          ${getKindBadgeHtml(hw.kind)}
+                          ${getOptionalBadgeHtml(hw.optional)}
                           <span class="inline-hw-title">${escapeHtml(hw.title)}</span>
                         </label>
                         <span class="badge ${meta.badgeClass}">${escapeHtml(meta.label)}</span>
@@ -271,12 +297,17 @@ function renderSchedule(weekInfo, hwByDate) {
           : '';
 
       const label = getDayLabel(day.key, day.ukName, day.shortUk);
-      return `
-        <article class="card day-section">
-          <div class="day-section-header">
-            <h2>${escapeHtml(label.name)} · ${escapeHtml(day.plName)}</h2>
-            <span>${escapeHtml(formatDeadlineDate(dayDate))} · ${escapeHtml(t('schedule.classesCount', { n: classCount }))}</span>
+      const bodyHtml = holiday
+        ? `
+          <div class="holiday-banner">
+            <div>
+              <div class="holiday-banner-title">🏖️ ${escapeHtml(t(`calendar.${holiday.category}`))}</div>
+              <div class="holiday-banner-sub">${escapeHtml(holiday.plLabel)} · ${escapeHtml(formatCalendarRange(holiday))}</div>
+            </div>
+            <span class="badge badge-soon">${escapeHtml(t('calendar.noClasses'))}</span>
           </div>
+        `
+        : `
           <div class="schedule-table-head ${canEdit ? '' : 'readonly-row'}">
             <div>${escapeHtml(t('schedule.colTime'))}</div>
             <div>${escapeHtml(t('schedule.colSubject'))}</div>
@@ -285,6 +316,15 @@ function renderSchedule(weekInfo, hwByDate) {
             ${canEdit ? `<div style="text-align: right;">${escapeHtml(t('schedule.colHw'))}</div>` : ''}
           </div>
           <div>${rowsHtml}</div>
+        `;
+
+      return `
+        <article class="card day-section">
+          <div class="day-section-header">
+            <h2>${escapeHtml(label.name)} · ${escapeHtml(day.plName)}</h2>
+            <span>${escapeHtml(formatDeadlineDate(dayDate))} · ${holiday ? escapeHtml(t('calendar.noClasses')) : escapeHtml(t('schedule.classesCount', { n: classCount }))}</span>
+          </div>
+          ${bodyHtml}
           ${extraDayHwHtml}
         </article>
       `;
@@ -324,7 +364,7 @@ function renderDeadlinesSidebar() {
             .map((item) => {
               const meta = getDeadlineMeta(item.deadline, item.deadlineTime, item.completed);
               return `
-                <div class="deadline-card">
+                <div class="deadline-card ${item.optional ? 'is-optional' : ''}">
                   <div class="deadline-card-top">
                     <label class="deadline-check">
                       ${
@@ -338,7 +378,11 @@ function renderDeadlinesSidebar() {
                           : ''
                       }
                       <div>
-                        <div class="deadline-subject">${escapeHtml(item.subject)}</div>
+                        <div class="deadline-subject">
+                          ${escapeHtml(item.subject)}
+                          ${getKindBadgeHtml(item.kind)}
+                          ${getOptionalBadgeHtml(item.optional)}
+                        </div>
                         <div class="deadline-title">${escapeHtml(item.title)}</div>
                       </div>
                     </label>
@@ -380,6 +424,29 @@ function renderDeadlinesSidebar() {
     .join('');
 }
 
+function renderCalendarSection() {
+  if (!calendarSectionEl || !state.calendar.length) return;
+  calendarSectionEl.hidden = false;
+  calendarSectionEl.innerHTML = `
+    <div class="panel-header">
+      <h2>${escapeHtml(t('calendar.title'))}</h2>
+    </div>
+    <div class="calendar-grid">
+      ${state.calendar
+        .map(
+          (item) => `
+            <div class="calendar-item">
+              <div class="calendar-item-dates">${escapeHtml(formatCalendarRange(item))}</div>
+              <div class="calendar-item-label">${escapeHtml(t(`calendar.${item.category}`))}</div>
+              <div class="calendar-item-sem">${escapeHtml(t(`calendar.sem${item.semester}`))} · ${escapeHtml(item.plLabel)}</div>
+            </div>
+          `
+        )
+        .join('')}
+    </div>
+  `;
+}
+
 function renderAll() {
   const weekInfo = getWeekInfo(state.weekOffset, baseSchoolMonday);
   const hwByDate = getActiveHomeworkMapByDate();
@@ -393,6 +460,7 @@ function renderAll() {
   renderWeekBar(weekInfo);
   renderDayTabs(weekInfo, hwByDate);
   renderSchedule(weekInfo, hwByDate);
+  renderCalendarSection();
   renderDeadlinesSidebar();
 }
 
@@ -458,7 +526,9 @@ function openQuickModal(preselectedSubject = '', preselectedDate = '') {
   modalTitleEl.value = '';
   modalDeadlineEl.value = preselectedDate || getSelectedDayDate();
   modalTimeEl.value = '';
+  if (modalKindEl) modalKindEl.value = 'hw';
   modalPriorityEl.value = 'normal';
+  if (modalOptionalEl) modalOptionalEl.checked = false;
   modalNotesEl.value = '';
   modalErrorEl.hidden = true;
   modalEl.hidden = false;
@@ -560,7 +630,9 @@ modalForm.addEventListener('submit', async (event) => {
       title: modalTitleEl.value,
       deadline: modalDeadlineEl.value,
       deadlineTime: modalTimeEl.value,
+      kind: modalKindEl ? modalKindEl.value : 'hw',
       priority: modalPriorityEl.value,
+      optional: modalOptionalEl ? modalOptionalEl.checked : false,
       notes: modalNotesEl.value,
     });
     state.homework.push(created);
@@ -590,6 +662,7 @@ async function init() {
     ]);
     state.days = scheduleData.days;
     state.subjects = scheduleData.subjects;
+    state.calendar = scheduleData.calendar || [];
     state.homework = homeworkItems;
     state.selectedDay = resolveDefaultDay(state.days);
 

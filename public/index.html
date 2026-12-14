@@ -89,7 +89,10 @@
       </section>
 
       <section class="schedule-layout">
-        <div id="schedule-container"></div>
+        <div>
+          <div id="schedule-container"></div>
+          <section id="calendar-section" class="card calendar-card" hidden></section>
+        </div>
 
         <aside class="card sidebar-panel">
           <div class="panel-header">
@@ -126,13 +129,31 @@
               <input id="modal-time" name="deadlineTime" type="time" />
             </div>
           </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="modal-kind" data-i18n="kind.label">Тип</label>
+              <select id="modal-kind" name="kind">
+                <option value="hw" data-i18n="kind.hw">ДЗ</option>
+                <option value="test" data-i18n="kind.test">Тест</option>
+                <option value="colloquium" data-i18n="kind.colloquium">Колоквіум</option>
+                <option value="exam" data-i18n="kind.exam">Іспит / Залік</option>
+                <option value="project" data-i18n="kind.project">Проєкт / Лаба</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="modal-priority" data-i18n="schedule.modalPriority">Пріоритет</label>
+              <select id="modal-priority" name="priority">
+                <option value="normal" data-i18n="common.priorityNormal">Звичайний</option>
+                <option value="high" data-i18n="common.priorityHigh">Високий</option>
+                <option value="low" data-i18n="common.priorityLow">Низький</option>
+              </select>
+            </div>
+          </div>
           <div class="form-group">
-            <label for="modal-priority" data-i18n="schedule.modalPriority">Пріоритет</label>
-            <select id="modal-priority" name="priority">
-              <option value="normal" data-i18n="common.priorityNormal">Звичайний</option>
-              <option value="high" data-i18n="common.priorityHigh">Високий</option>
-              <option value="low" data-i18n="common.priorityLow">Низький</option>
-            </select>
+            <label class="checkbox-row">
+              <input id="modal-optional" name="optional" type="checkbox" />
+              <span data-i18n="hw.optionalLabel">Необов’язкове ДЗ (за бажанням)</span>
+            </label>
           </div>
           <div class="form-group">
             <label for="modal-notes" data-i18n="schedule.modalNotes">Нотатки (необов’язково)</label>

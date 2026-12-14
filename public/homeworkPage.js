@@ -7,7 +7,9 @@ import {
   formatDeadlineDate,
   getBaseSchoolMonday,
   getDeadlineMeta,
+  getKindBadgeHtml,
   getOffsetIsoDate,
+  getOptionalBadgeHtml,
   groupHomeworkByWeekAndDay,
   renderSkeletonHomeworkItems,
   showToast,
@@ -23,6 +25,7 @@ const state = {
   subjects: [],
   homework: [],
   statusFilter: 'all',
+  kindFilter: '',
   subjectFilter: '',
   searchQuery: '',
 };
@@ -32,10 +35,13 @@ const subjectSelect = document.getElementById('hw-subject');
 const titleInput = document.getElementById('hw-title');
 const deadlineInput = document.getElementById('hw-deadline');
 const timeInput = document.getElementById('hw-time');
+const kindSelect = document.getElementById('hw-kind');
 const prioritySelect = document.getElementById('hw-priority');
+const optionalCheckbox = document.getElementById('hw-optional');
 const notesInput = document.getElementById('hw-notes');
 const createErrorEl = document.getElementById('create-error');
 
+const filterKindSelect = document.getElementById('filter-kind');
 const filterSubjectSelect = document.getElementById('filter-subject');
 const filterSearchInput = document.getElementById('filter-search');
 const statusPillsEl = document.getElementById('status-pills');
@@ -52,7 +58,9 @@ const editSubjectSelect = document.getElementById('edit-subject');
 const editTitleInput = document.getElementById('edit-title');
 const editDeadlineInput = document.getElementById('edit-deadline');
 const editTimeInput = document.getElementById('edit-time');
+const editKindSelect = document.getElementById('edit-kind');
 const editPrioritySelect = document.getElementById('edit-priority');
+const editOptionalCheckbox = document.getElementById('edit-optional');
 const editNotesInput = document.getElementById('edit-notes');
 const editErrorEl = document.getElementById('edit-error');
 
@@ -86,6 +94,7 @@ function getFilteredHomework() {
   return state.homework.filter((item) => {
     if (state.statusFilter === 'active' && item.completed) return false;
     if (state.statusFilter === 'completed' && !item.completed) return false;
+    if (state.kindFilter && (item.kind || 'hw') !== state.kindFilter) return false;
     if (state.subjectFilter && item.subject !== state.subjectFilter) return false;
     if (q) {
       const hay = `${item.subject} ${item.title} ${item.notes}`.toLowerCase();
@@ -109,7 +118,7 @@ function renderHomeworkCard(item) {
   const canEdit = authState.permissions.canEdit;
   const canDelete = authState.permissions.canDelete;
   return `
-    <article class="hw-item ${item.completed ? 'completed' : ''}">
+    <article class="hw-item ${item.completed ? 'completed' : ''} ${item.optional ? 'is-optional' : ''}">
       <div class="hw-item-left">
         ${canEdit ? `
           <input
@@ -123,6 +132,8 @@ function renderHomeworkCard(item) {
         <div>
           <div class="hw-item-badges">
             <span class="hw-subject-tag">${escapeHtml(item.subject)}</span>
+            ${getKindBadgeHtml(item.kind)}
+            ${getOptionalBadgeHtml(item.optional)}
             <span class="badge ${meta.badgeClass}">${escapeHtml(meta.label)}</span>
             ${item.priority === 'high' ? `<span class="badge badge-high">${escapeHtml(t('common.priorityHighBadge'))}</span>` : ''}
           </div>
@@ -216,7 +227,9 @@ function openEditModal(item) {
   editTitleInput.value = item.title;
   editDeadlineInput.value = item.deadline;
   editTimeInput.value = item.deadlineTime || '';
+  if (editKindSelect) editKindSelect.value = item.kind || 'hw';
   editPrioritySelect.value = item.priority || 'normal';
+  if (editOptionalCheckbox) editOptionalCheckbox.checked = Boolean(item.optional);
   editNotesInput.value = item.notes || '';
   editErrorEl.hidden = true;
   editModalEl.hidden = false;
@@ -237,13 +250,17 @@ createForm.addEventListener('submit', async (event) => {
       title: titleInput.value,
       deadline: deadlineInput.value,
       deadlineTime: timeInput.value,
+      kind: kindSelect ? kindSelect.value : 'hw',
       priority: prioritySelect.value,
+      optional: optionalCheckbox ? optionalCheckbox.checked : false,
       notes: notesInput.value,
     });
     state.homework.push(created);
     titleInput.value = '';
     timeInput.value = '';
+    if (kindSelect) kindSelect.value = 'hw';
     prioritySelect.value = 'normal';
+    if (optionalCheckbox) optionalCheckbox.checked = false;
     notesInput.value = '';
     renderAll();
     showToast(t('toast.hwAdded'));
@@ -262,6 +279,13 @@ statusPillsEl.addEventListener('click', (event) => {
   }
   renderList();
 });
+
+if (filterKindSelect) {
+  filterKindSelect.addEventListener('change', () => {
+    state.kindFilter = filterKindSelect.value;
+    renderList();
+  });
+}
 
 filterSubjectSelect.addEventListener('change', () => {
   state.subjectFilter = filterSubjectSelect.value;
@@ -332,7 +356,9 @@ editForm.addEventListener('submit', async (event) => {
       title: editTitleInput.value,
       deadline: editDeadlineInput.value,
       deadlineTime: editTimeInput.value,
+      kind: editKindSelect ? editKindSelect.value : 'hw',
       priority: editPrioritySelect.value,
+      optional: editOptionalCheckbox ? editOptionalCheckbox.checked : false,
       notes: editNotesInput.value,
     });
     state.homework = state.homework.map((item) => (item.id === id ? updated : item));

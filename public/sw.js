@@ -1,4 +1,4 @@
-const STATIC_CACHE = 'grupa-4s-static-v2';
+const STATIC_CACHE = 'grupa-4s-static-v3';
 const API_CACHE = 'grupa-4s-api-v1';
 
 const PRECACHE_URLS = [

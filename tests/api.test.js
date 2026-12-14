@@ -32,6 +32,9 @@ test('GET /api/schedule returns full 5-day Grupa 4S schedule and supports day fi
     assert.equal(data.meta.group, '4S');
     assert.equal(data.days.length, 5);
     assert.equal(data.subjects.length, 9);
+    assert.ok(Array.isArray(data.calendar));
+    assert.ok(data.calendar.some((c) => c.startDate === '2026-12-21' && c.endDate === '2027-01-10'));
+    assert.ok(data.calendar.some((c) => c.startDate === '2026-12-16' && c.endDate === '2026-12-18'));
 
     const wedRes = await fetch(`${baseUrl}/api/schedule?day=wednesday`);
     const wedData = await wedRes.json();
@@ -109,7 +112,7 @@ test('Auth: login, register, role-based access control, admin user management', 
     });
     assert.equal(promoteRes.status, 200);
 
-    // Editor can now create homework
+    // Editor can now create homework (including test kind + optional flag)
     const createOk = await fetch(`${baseUrl}/api/homework`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: `g4s_session=${studentCookie}` },
@@ -117,12 +120,16 @@ test('Auth: login, register, role-based access control, admin user management', 
         subject: 'Fizyka B (II)',
         title: "Rozv'yazaty zadachi",
         deadline: '2026-12-01',
+        kind: 'test',
+        optional: true,
       }),
     });
     assert.equal(createOk.status, 201);
 
     // Editor cannot delete homework
     const hwData = await createOk.json();
+    assert.equal(hwData.item.kind, 'test');
+    assert.equal(hwData.item.optional, true);
     const delFail = await fetch(`${baseUrl}/api/homework/${hwData.item.id}`, {
       method: 'DELETE',
       headers: { Cookie: `g4s_session=${studentCookie}` },

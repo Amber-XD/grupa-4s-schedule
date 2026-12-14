@@ -163,6 +163,23 @@ export function groupHomeworkByWeekAndDay(items, baseMonday = getBaseSchoolMonda
   return weekGroups;
 }
 
+export function getKindBadgeHtml(kind) {
+  if (!kind || kind === 'hw') return '';
+  const classMap = {
+    test: 'badge-kind-test',
+    colloquium: 'badge-kind-colloquium',
+    exam: 'badge-kind-exam',
+    project: 'badge-kind-project',
+  };
+  const cls = classMap[kind] || 'badge-soon';
+  return `<span class="badge ${cls}">${escapeHtml(t(`kind.${kind}`))}</span>`;
+}
+
+export function getOptionalBadgeHtml(optional) {
+  if (!optional) return '';
+  return `<span class="badge badge-optional">${escapeHtml(t('hw.optionalBadge'))}</span>`;
+}
+
 export function getDeadlineMeta(isoDate, deadlineTime = '', completed = false) {
   if (completed) {
     return {

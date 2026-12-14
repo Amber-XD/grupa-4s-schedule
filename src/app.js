@@ -16,7 +16,12 @@ import {
   initializeDatabase,
   UserRepository,
 } from './db.js';
-import { DAYS_SCHEDULE, SCHEDULE_META, SUBJECTS } from './scheduleData.js';
+import {
+  ACADEMIC_CALENDAR,
+  DAYS_SCHEDULE,
+  SCHEDULE_META,
+  SUBJECTS,
+} from './scheduleData.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -188,6 +193,7 @@ export function createRequestHandler({
           meta: SCHEDULE_META,
           days,
           subjects: SUBJECTS,
+          calendar: ACADEMIC_CALENDAR,
         });
         return;
       }
