@@ -419,7 +419,13 @@ function renderSchedule(weekInfo, hwByDate) {
 }
 
 function renderDeadlinesSidebar() {
-  const activeItems = state.homework.filter((item) => !item.completed);
+  const todayIso = getTodayIsoDate();
+  const activeItems = state.homework.filter(
+    (item) => !item.completed && item.deadline >= todayIso
+  );
+  const pastCount = state.homework.filter(
+    (item) => !item.completed && item.deadline < todayIso
+  ).length;
   updateNavActiveCount(state.homework);
 
   if (activeItems.length === 0) {
@@ -428,86 +434,99 @@ function renderDeadlinesSidebar() {
         ${escapeHtml(t('schedule.emptyDeadlines'))}
         ${authState.permissions.canEdit ? `<br />${escapeHtml(t('schedule.emptyDeadlinesHint'))}` : ''}
       </div>
+      ${
+        pastCount > 0
+          ? `<div style="margin-top:10px; text-align:right;">
+               <a href="/homework" class="btn btn-ghost btn-sm">${escapeHtml(t('schedule.pastHwLink', { n: pastCount }))}</a>
+             </div>`
+          : ''
+      }
     `;
     return;
   }
 
   const weekGroups = groupHomeworkByWeekAndDay(activeItems, baseSchoolMonday);
 
-  deadlinesContainerEl.innerHTML = weekGroups
-    .map((weekGroup) => {
-      const daysHtml = weekGroup.days
-        .map((dayGroup) => {
-          const parsed = parseLocalDate(dayGroup.dateIso);
-          const jsDay = parsed.getDay();
-          const isWeekday = jsDay >= 1 && jsDay <= 5;
-          const jumpBtnHtml = isWeekday
-            ? `<button type="button" class="btn btn-ghost btn-sm day-jump-btn" data-date="${escapeHtml(dayGroup.dateIso)}">${escapeHtml(t('schedule.toDay'))}</button>`
-            : '';
+  deadlinesContainerEl.innerHTML =
+    weekGroups
+      .map((weekGroup) => {
+        const daysHtml = weekGroup.days
+          .map((dayGroup) => {
+            const parsed = parseLocalDate(dayGroup.dateIso);
+            const jsDay = parsed.getDay();
+            const isWeekday = jsDay >= 1 && jsDay <= 5;
+            const jumpBtnHtml = isWeekday
+              ? `<button type="button" class="btn btn-ghost btn-sm day-jump-btn" data-date="${escapeHtml(dayGroup.dateIso)}">${escapeHtml(t('schedule.toDay'))}</button>`
+              : '';
 
-          const canEdit = authState.permissions.canEdit;
-          const itemsHtml = dayGroup.items
-            .map((item) => {
-              const meta = getDeadlineMeta(item.deadline, item.deadlineTime, item.completed);
-              return `
-                <div class="deadline-card ${item.optional ? 'is-optional' : ''}">
-                  <div class="deadline-card-top">
-                    <label class="deadline-check">
-                      ${
-                        canEdit
-                          ? `<input
-                              type="checkbox"
-                              class="hw-toggle-checkbox"
-                              data-id="${item.id}"
-                              ${item.completed ? 'checked' : ''}
-                            />`
-                          : ''
-                      }
-                      <div>
-                        <div class="deadline-subject">
-                          ${escapeHtml(item.subject)}
-                          ${getKindBadgeHtml(item.kind)}
-                          ${getOptionalBadgeHtml(item.optional)}
+            const canEdit = authState.permissions.canEdit;
+            const itemsHtml = dayGroup.items
+              .map((item) => {
+                const meta = getDeadlineMeta(item.deadline, item.deadlineTime, item.completed);
+                return `
+                  <div class="deadline-card ${item.optional ? 'is-optional' : ''}">
+                    <div class="deadline-card-top">
+                      <label class="deadline-check">
+                        ${
+                          canEdit
+                            ? `<input
+                                type="checkbox"
+                                class="hw-toggle-checkbox"
+                                data-id="${item.id}"
+                                ${item.completed ? 'checked' : ''}
+                              />`
+                            : ''
+                        }
+                        <div>
+                          <div class="deadline-subject">
+                            ${escapeHtml(item.subject)}
+                            ${getKindBadgeHtml(item.kind)}
+                            ${getOptionalBadgeHtml(item.optional)}
+                          </div>
+                          <div class="deadline-title">${escapeHtml(item.title)}</div>
                         </div>
-                        <div class="deadline-title">${escapeHtml(item.title)}</div>
-                      </div>
-                    </label>
-                    <span class="badge ${meta.badgeClass}">${escapeHtml(meta.label)}</span>
+                      </label>
+                      <span class="badge ${meta.badgeClass}">${escapeHtml(meta.label)}</span>
+                    </div>
+                    ${item.notes ? `<p class="deadline-notes">${escapeHtml(item.notes)}</p>` : ''}
+                    ${
+                      item.priority === 'high' || item.deadlineTime
+                        ? `<div class="deadline-meta">
+                             <span>${item.deadlineTime ? escapeHtml(t('schedule.timeLabel', { time: item.deadlineTime })) : ''}</span>
+                             ${item.priority === 'high' ? `<span class="badge badge-high">${escapeHtml(t('schedule.important'))}</span>` : ''}
+                           </div>`
+                        : ''
+                    }
                   </div>
-                  ${item.notes ? `<p class="deadline-notes">${escapeHtml(item.notes)}</p>` : ''}
-                  ${
-                    item.priority === 'high' || item.deadlineTime
-                      ? `<div class="deadline-meta">
-                           <span>${item.deadlineTime ? escapeHtml(t('schedule.timeLabel', { time: item.deadlineTime })) : ''}</span>
-                           ${item.priority === 'high' ? `<span class="badge badge-high">${escapeHtml(t('schedule.important'))}</span>` : ''}
-                         </div>`
-                      : ''
-                  }
+                `;
+              })
+              .join('');
+
+            return `
+              <div class="day-group">
+                <div class="day-group-header">
+                  <span>${escapeHtml(dayGroup.dayLabel)}</span>
+                  ${jumpBtnHtml}
                 </div>
-              `;
-            })
-            .join('');
-
-          return `
-            <div class="day-group">
-              <div class="day-group-header">
-                <span>${escapeHtml(dayGroup.dayLabel)}</span>
-                ${jumpBtnHtml}
+                <div class="deadline-list">${itemsHtml}</div>
               </div>
-              <div class="deadline-list">${itemsHtml}</div>
-            </div>
-          `;
-        })
-        .join('');
+            `;
+          })
+          .join('');
 
-      return `
-        <section class="week-group">
-          <div class="week-group-title">${escapeHtml(weekGroup.weekLabel)}</div>
-          ${daysHtml}
-        </section>
-      `;
-    })
-    .join('');
+        return `
+          <section class="week-group">
+            <div class="week-group-title">${escapeHtml(weekGroup.weekLabel)}</div>
+            ${daysHtml}
+          </section>
+        `;
+      })
+      .join('') +
+    (pastCount > 0
+      ? `<div style="margin-top:8px; text-align:right;">
+           <a href="/homework" class="btn btn-ghost btn-sm">${escapeHtml(t('schedule.pastHwLink', { n: pastCount }))}</a>
+         </div>`
+      : '');
 }
 
 function renderCalendarSection() {

@@ -10,6 +10,7 @@ import {
   getKindBadgeHtml,
   getOffsetIsoDate,
   getOptionalBadgeHtml,
+  getTodayIsoDate,
   groupHomeworkByWeekAndDay,
   renderSkeletonHomeworkItems,
   showToast,
@@ -195,12 +196,17 @@ function renderList() {
     return;
   }
 
-  const activeFiltered = filtered.filter((item) => !item.completed);
+  const todayIso = getTodayIsoDate();
+  const upcomingActive = filtered.filter((item) => !item.completed && item.deadline >= todayIso);
+  const pastActive = filtered.filter((item) => !item.completed && item.deadline < todayIso);
   const completedFiltered = filtered.filter((item) => item.completed);
 
   const sections = [];
-  if (activeFiltered.length > 0) {
-    sections.push(renderGroupedItems(activeFiltered));
+  if (upcomingActive.length > 0) {
+    sections.push(renderGroupedItems(upcomingActive));
+  }
+  if (pastActive.length > 0) {
+    sections.push(renderGroupedItems(pastActive));
   }
   if (completedFiltered.length > 0) {
     sections.push(`
