@@ -303,6 +303,20 @@ export async function deleteHomework(id) {
   });
 }
 
+export async function saveScheduleOverride(payload) {
+  return apiRequest('/api/schedule/override', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteScheduleOverride(date, startTime) {
+  const qs = new URLSearchParams({ date, startTime }).toString();
+  return apiRequest(`/api/schedule/override?${qs}`, {
+    method: 'DELETE',
+  });
+}
+
 export function initThemeToggle() {
   if (typeof document === 'undefined') return;
 

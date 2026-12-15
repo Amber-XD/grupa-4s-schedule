@@ -470,7 +470,7 @@ textarea {
 
 .schedule-table-head {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1.5fr) minmax(0, 0.95fr) 78px 66px;
+  grid-template-columns: 112px minmax(0, 1.5fr) minmax(0, 0.95fr) 78px auto;
   gap: 12px;
   padding: 10px 18px;
   background: var(--surface-muted);
@@ -493,7 +493,7 @@ textarea {
 
 .schedule-row-main {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1.5fr) minmax(0, 0.95fr) 78px 66px;
+  grid-template-columns: 112px minmax(0, 1.5fr) minmax(0, 0.95fr) 78px auto;
   gap: 12px;
   align-items: center;
 }
@@ -528,6 +528,43 @@ textarea {
 .action-cell {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+
+.lesson-note {
+  margin-top: 3px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.schedule-row.is-cancelled .subject-name,
+.schedule-row.is-cancelled .time-cell {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.schedule-row.is-special {
+  background: rgba(155, 121, 87, 0.06);
+}
+
+.day-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.day-toggle-btn {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  padding: 4px 9px;
+  font-size: 0.78rem;
+}
+
+.day-toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.28);
 }
 
 .quick-subject-hw-btn {

@@ -1,5 +1,6 @@
 import {
   createHomework,
+  deleteScheduleOverride,
   escapeHtml,
   fetchHomework,
   fetchSchedule,
@@ -18,6 +19,7 @@ import {
   parseLocalDate,
   renderSkeletonHomeworkItems,
   renderSkeletonSchedule,
+  saveScheduleOverride,
   showToast,
   updateHomework,
   updateNavActiveCount,
@@ -31,6 +33,7 @@ const state = {
   days: [],
   subjects: [],
   calendar: [],
+  overrides: [],
   homework: [],
   weekOffset: 0,
   selectedDay: 'monday',
@@ -61,6 +64,18 @@ const modalPriorityEl = document.getElementById('modal-priority');
 const modalOptionalEl = document.getElementById('modal-optional');
 const modalNotesEl = document.getElementById('modal-notes');
 const modalErrorEl = document.getElementById('modal-error');
+
+const lessonModalEl = document.getElementById('lesson-override-modal');
+const lessonForm = document.getElementById('lesson-override-form');
+const lessonDateInput = document.getElementById('lesson-date');
+const lessonStartTimeInput = document.getElementById('lesson-start-time');
+const lessonContextEl = document.getElementById('lesson-context');
+const lessonTypeEl = document.getElementById('lesson-type');
+const lessonCustomSubjectEl = document.getElementById('lesson-custom-subject');
+const lessonCustomRoomEl = document.getElementById('lesson-custom-room');
+const lessonNoteEl = document.getElementById('lesson-note');
+const lessonErrorEl = document.getElementById('lesson-error');
+const resetLessonBtn = document.getElementById('reset-lesson-btn');
 
 function updateTodayHint() {
   if (!state.days.length) return;
@@ -103,8 +118,38 @@ function renderWeekBar(weekInfo) {
   resetWeekBtn.hidden = state.weekOffset === 0;
 }
 
+function getLessonOverride(isoDate, startTime) {
+  return state.overrides.find((ov) => ov.date === isoDate && ov.startTime === startTime) || null;
+}
+
 function getHolidayForDate(isoDate) {
+  const dayOv = getLessonOverride(isoDate, '*');
+  if (dayOv) {
+    if (dayOv.lessonType === 'regular') return null;
+    if (dayOv.lessonType === 'cancelled') {
+      return {
+        category: 'cancelled',
+        plLabel: dayOv.note || 'Zajęcia odwołane',
+        startDate: isoDate,
+        endDate: isoDate,
+        isOverride: true,
+      };
+    }
+  }
   return state.calendar.find((item) => isoDate >= item.startDate && isoDate <= item.endDate) || null;
+}
+
+function getLessonTypeBadgeHtml(lessonType) {
+  if (!lessonType || lessonType === 'regular') return '';
+  const map = {
+    colloquium: { cls: 'badge-kind-colloquium', key: 'lesson.typeColloquium' },
+    test: { cls: 'badge-kind-test', key: 'lesson.typeTest' },
+    exam: { cls: 'badge-kind-exam', key: 'lesson.typeExam' },
+    cancelled: { cls: 'badge-overdue', key: 'lesson.typeCancelled' },
+  };
+  const cfg = map[lessonType];
+  if (!cfg) return '';
+  return `<span class="badge ${cfg.cls}">${escapeHtml(t(cfg.key))}</span>`;
 }
 
 function formatCalendarRange(item) {
@@ -217,6 +262,17 @@ function renderSchedule(weekInfo, hwByDate) {
             `;
           }
 
+          const ov = getLessonOverride(dayDate, entry.startTime);
+          const effectiveSubject = ov?.customSubject || entry.subject;
+          const effectiveRoom = ov?.customRoom || entry.room;
+          const effectiveType = ov?.lessonType || 'regular';
+          const rowStateClass =
+            effectiveType === 'cancelled'
+              ? 'is-cancelled'
+              : effectiveType !== 'regular'
+                ? 'is-special'
+                : '';
+
           const subjectHomework = dayHomework.filter((hw) => hw.subject === entry.subject);
           const inlineHwHtml =
             subjectHomework.length > 0
@@ -224,19 +280,35 @@ function renderSchedule(weekInfo, hwByDate) {
               : '';
 
           return `
-            <div class="schedule-row">
+            <div class="schedule-row ${rowStateClass}">
               <div class="schedule-row-main ${canEdit ? '' : 'readonly-row'}">
                 <div class="time-cell">${escapeHtml(entry.startTime)}–${escapeHtml(entry.endTime)}</div>
                 <div class="subject-cell">
-                  <span class="subject-name">${escapeHtml(entry.subject)}</span>
+                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span class="subject-name">${escapeHtml(effectiveSubject)}</span>
+                    ${getLessonTypeBadgeHtml(effectiveType)}
+                  </div>
+                  ${ov?.note ? `<div class="lesson-note">${escapeHtml(ov.note)}</div>` : ''}
                 </div>
-                <div class="room-cell">${escapeHtml(entry.room)}</div>
+                <div class="room-cell">${escapeHtml(effectiveRoom)}</div>
                 <div class="instructor-cell">
                   <span>${escapeHtml(entry.instructor)}</span>
                 </div>
                 ${
                   canEdit
                     ? `<div class="action-cell">
+                        <button
+                          type="button"
+                          class="btn btn-ghost btn-sm edit-lesson-btn"
+                          data-date="${escapeHtml(dayDate)}"
+                          data-start-time="${escapeHtml(entry.startTime)}"
+                          data-end-time="${escapeHtml(entry.endTime)}"
+                          data-subject="${escapeHtml(entry.subject)}"
+                          data-room="${escapeHtml(entry.room)}"
+                          title="${escapeHtml(t('lesson.editBtn'))}"
+                        >
+                          ✏️
+                        </button>
                         <button
                           type="button"
                           class="btn btn-sm quick-subject-hw-btn"
@@ -318,11 +390,25 @@ function renderSchedule(weekInfo, hwByDate) {
           <div>${rowsHtml}</div>
         `;
 
+      const dayToggleBtnHtml = canEdit
+        ? `<button
+            type="button"
+            class="btn btn-sm day-toggle-btn"
+            data-date="${escapeHtml(dayDate)}"
+            data-action="${holiday ? 'restore' : 'cancel'}"
+          >
+            ${escapeHtml(holiday ? t('lesson.restoreDay') : t('lesson.cancelDay'))}
+          </button>`
+        : '';
+
       return `
         <article class="card day-section">
           <div class="day-section-header">
             <h2>${escapeHtml(label.name)} · ${escapeHtml(day.plName)}</h2>
-            <span>${escapeHtml(formatDeadlineDate(dayDate))} · ${holiday ? escapeHtml(t('calendar.noClasses')) : escapeHtml(t('schedule.classesCount', { n: classCount }))}</span>
+            <div class="day-header-actions">
+              <span>${escapeHtml(formatDeadlineDate(dayDate))} · ${holiday ? escapeHtml(t('calendar.noClasses')) : escapeHtml(t('schedule.classesCount', { n: classCount }))}</span>
+              ${dayToggleBtnHtml}
+            </div>
           </div>
           ${bodyHtml}
           ${extraDayHwHtml}
@@ -581,7 +667,42 @@ dayTabsEl.addEventListener('click', (event) => {
 prevDayBtn.addEventListener('click', () => stepDay(-1));
 nextDayBtn.addEventListener('click', () => stepDay(1));
 
+function openLessonModal({ date, startTime, endTime, subject, room }) {
+  if (!authState.permissions.canEdit) return;
+  const ov = getLessonOverride(date, startTime);
+  lessonDateInput.value = date;
+  lessonStartTimeInput.value = startTime;
+  lessonContextEl.textContent = `${subject} · ${formatDeadlineDate(date)} (${startTime}–${endTime})`;
+  lessonTypeEl.value = ov?.lessonType || 'regular';
+  lessonCustomSubjectEl.value = ov?.customSubject || '';
+  lessonCustomSubjectEl.placeholder = subject;
+  lessonCustomRoomEl.value = ov?.customRoom || '';
+  lessonCustomRoomEl.placeholder = room;
+  lessonNoteEl.value = ov?.note || '';
+  lessonErrorEl.hidden = true;
+  resetLessonBtn.hidden = !ov;
+  lessonModalEl.hidden = false;
+  lessonTypeEl.focus();
+}
+
+function closeLessonModal() {
+  lessonModalEl.hidden = true;
+}
+
+function upsertOverrideInState(date, startTime, item) {
+  state.overrides = state.overrides.filter(
+    (ov) => !(ov.date === date && ov.startTime === startTime)
+  );
+  if (item) {
+    state.overrides.push(item);
+  }
+}
+
 document.addEventListener('keydown', (event) => {
+  if (!lessonModalEl.hidden) {
+    if (event.key === 'Escape') closeLessonModal();
+    return;
+  }
   if (!modalEl.hidden) {
     if (event.key === 'Escape') closeQuickModal();
     return;
@@ -591,10 +712,87 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'ArrowRight') stepDay(1);
 });
 
-scheduleContainerEl.addEventListener('click', (event) => {
+scheduleContainerEl.addEventListener('click', async (event) => {
   const addBtn = event.target.closest('.quick-subject-hw-btn');
   if (addBtn) {
     openQuickModal(addBtn.dataset.subject || '', addBtn.dataset.date || '');
+    return;
+  }
+
+  const editLessonBtn = event.target.closest('.edit-lesson-btn');
+  if (editLessonBtn) {
+    openLessonModal({
+      date: editLessonBtn.dataset.date,
+      startTime: editLessonBtn.dataset.startTime,
+      endTime: editLessonBtn.dataset.endTime,
+      subject: editLessonBtn.dataset.subject,
+      room: editLessonBtn.dataset.room,
+    });
+    return;
+  }
+
+  const dayToggleBtn = event.target.closest('.day-toggle-btn');
+  if (dayToggleBtn) {
+    const date = dayToggleBtn.dataset.date;
+    const action = dayToggleBtn.dataset.action;
+    try {
+      const result = await saveScheduleOverride({
+        date,
+        startTime: '*',
+        lessonType: action === 'cancel' ? 'cancelled' : 'regular',
+      });
+      upsertOverrideInState(date, '*', result.item);
+      renderAll();
+      showToast(t('lesson.saved'));
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+});
+
+document.getElementById('close-lesson-modal-btn').addEventListener('click', closeLessonModal);
+document.getElementById('cancel-lesson-modal-btn').addEventListener('click', closeLessonModal);
+lessonModalEl.addEventListener('click', (event) => {
+  if (event.target === lessonModalEl) closeLessonModal();
+});
+
+lessonForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  lessonErrorEl.hidden = true;
+  const date = lessonDateInput.value;
+  const startTime = lessonStartTimeInput.value;
+
+  try {
+    const result = await saveScheduleOverride({
+      date,
+      startTime,
+      lessonType: lessonTypeEl.value,
+      customSubject: lessonCustomSubjectEl.value,
+      customRoom: lessonCustomRoomEl.value,
+      note: lessonNoteEl.value,
+    });
+    upsertOverrideInState(date, startTime, result.item);
+    closeLessonModal();
+    renderAll();
+    showToast(t('lesson.saved'));
+  } catch (err) {
+    lessonErrorEl.textContent = err.message;
+    lessonErrorEl.hidden = false;
+  }
+});
+
+resetLessonBtn.addEventListener('click', async () => {
+  const date = lessonDateInput.value;
+  const startTime = lessonStartTimeInput.value;
+  try {
+    await deleteScheduleOverride(date, startTime);
+    upsertOverrideInState(date, startTime, null);
+    closeLessonModal();
+    renderAll();
+    showToast(t('lesson.resetDone'));
+  } catch (err) {
+    lessonErrorEl.textContent = err.message;
+    lessonErrorEl.hidden = false;
   }
 });
 
@@ -663,6 +861,7 @@ async function init() {
     state.days = scheduleData.days;
     state.subjects = scheduleData.subjects;
     state.calendar = scheduleData.calendar || [];
+    state.overrides = scheduleData.overrides || [];
     state.homework = homeworkItems;
     state.selectedDay = resolveDefaultDay(state.days);
 

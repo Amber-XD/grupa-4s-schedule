@@ -14,6 +14,7 @@ import {
   createLibsqlClient,
   HomeworkRepository,
   initializeDatabase,
+  LessonOverrideRepository,
   UserRepository,
 } from './db.js';
 import {
@@ -147,6 +148,7 @@ export function createRequestHandler({
   const client = createLibsqlClient({ url: dbUrl, authToken });
   const homeworkRepo = new HomeworkRepository(client);
   const userRepo = new UserRepository(client);
+  const overrideRepo = new LessonOverrideRepository(client);
 
   let initPromise = null;
   function ensureReady() {
@@ -189,12 +191,51 @@ export function createRequestHandler({
         const days = dayFilter
           ? DAYS_SCHEDULE.filter((d) => d.key === dayFilter)
           : DAYS_SCHEDULE;
+        const overrides = await overrideRepo.list();
         sendJson(res, 200, {
           meta: SCHEDULE_META,
           days,
           subjects: SUBJECTS,
           calendar: ACADEMIC_CALENDAR,
+          overrides,
         });
+        return;
+      }
+
+      if (pathname === '/api/schedule/override' && method === 'PUT') {
+        const user = await resolveCurrentUser(req);
+        if (!user) {
+          sendJson(res, 401, { error: 'Потрібна авторизація.' });
+          return;
+        }
+        if (!canEditHomework(user)) {
+          sendJson(res, 403, { error: 'Змінювати розклад можуть лише Редактор або Адмін.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        const result = await overrideRepo.upsert(body, { username: user.username });
+        if (result.error) {
+          sendJson(res, 400, { error: result.error });
+          return;
+        }
+        sendJson(res, 200, { item: result.item, removed: Boolean(result.removed) });
+        return;
+      }
+
+      if (pathname === '/api/schedule/override' && method === 'DELETE') {
+        const user = await resolveCurrentUser(req);
+        if (!user) {
+          sendJson(res, 401, { error: 'Потрібна авторизація.' });
+          return;
+        }
+        if (!canEditHomework(user)) {
+          sendJson(res, 403, { error: 'Змінювати розклад можуть лише Редактор або Адмін.' });
+          return;
+        }
+        const date = url.searchParams.get('date') || '';
+        const startTime = url.searchParams.get('startTime') || '';
+        await overrideRepo.delete(date, startTime);
+        sendJson(res, 200, { deleted: true });
         return;
       }
 

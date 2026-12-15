@@ -16,7 +16,7 @@
           document.documentElement.setAttribute('data-theme', 'dark');
         }
         var lang = localStorage.getItem('g4s_lang');
-        if (lang && ['uk', 'en', 'ru', 'be'].indexOf(lang) !== -1) {
+        if (lang && ['uk', 'pl', 'en', 'ru', 'be'].indexOf(lang) !== -1) {
           document.documentElement.lang = lang;
         }
       })();
@@ -38,6 +38,7 @@
           <a href="/homework" class="nav-link" data-i18n="nav.homeworkFull">Домашні завдання</a>
           <select id="lang-select" class="lang-select" aria-label="Language">
             <option value="uk">UA</option>
+            <option value="pl">PL</option>
             <option value="en">EN</option>
             <option value="ru">RU</option>
             <option value="be">BY</option>

@@ -143,6 +143,32 @@ test('Auth: login, register, role-based access control, admin user management', 
     });
     assert.equal(delOk.status, 200);
 
+    // Editor can set a lesson override (e.g. colloquium) and cancel/restore a day
+    const ovRes = await fetch(`${baseUrl}/api/schedule/override`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: `g4s_session=${studentCookie}` },
+      body: JSON.stringify({
+        date: '2026-12-15',
+        startTime: '08:00',
+        lessonType: 'colloquium',
+        customRoom: 'Łódź (13)',
+        note: 'Колоквіум з тем 1-3',
+      }),
+    });
+    assert.equal(ovRes.status, 200);
+    const ovData = await ovRes.json();
+    assert.equal(ovData.item.lessonType, 'colloquium');
+    assert.equal(ovData.item.customRoom, 'Łódź (13)');
+
+    const schedAfterOv = await fetch(`${baseUrl}/api/schedule`).then((r) => r.json());
+    assert.equal(schedAfterOv.overrides.length, 1);
+
+    const ovDel = await fetch(`${baseUrl}/api/schedule/override?date=2026-12-15&startTime=08:00`, {
+      method: 'DELETE',
+      headers: { Cookie: `g4s_session=${studentCookie}` },
+    });
+    assert.equal(ovDel.status, 200);
+
     // Admin can delete a user
     const delUser = await fetch(`${baseUrl}/api/users/${studentUser.id}`, {
       method: 'DELETE',

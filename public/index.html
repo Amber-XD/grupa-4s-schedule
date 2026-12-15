@@ -16,7 +16,7 @@
           document.documentElement.setAttribute('data-theme', 'dark');
         }
         var lang = localStorage.getItem('g4s_lang');
-        if (lang && ['uk', 'en', 'ru', 'be'].indexOf(lang) !== -1) {
+        if (lang && ['uk', 'pl', 'en', 'ru', 'be'].indexOf(lang) !== -1) {
           document.documentElement.lang = lang;
         }
       })();
@@ -42,6 +42,7 @@
           </a>
           <select id="lang-select" class="lang-select" aria-label="Language">
             <option value="uk">UA</option>
+            <option value="pl">PL</option>
             <option value="en">EN</option>
             <option value="ru">RU</option>
             <option value="be">BY</option>
@@ -163,6 +164,54 @@
           <div class="modal-actions">
             <button id="cancel-modal-btn" type="button" class="btn btn-secondary" data-i18n="common.cancel">Скасувати</button>
             <button type="submit" class="btn btn-primary" data-i18n="schedule.saveHw">Зберегти ДЗ</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="lesson-override-modal" class="modal-backdrop" hidden>
+      <div class="card modal-dialog" role="dialog" aria-modal="true" aria-labelledby="lesson-modal-title">
+        <div class="modal-header">
+          <h3 id="lesson-modal-title" data-i18n="lesson.editTitle">Редагувати заняття</h3>
+          <button id="close-lesson-modal-btn" type="button" class="btn btn-ghost btn-sm">✕</button>
+        </div>
+        <form id="lesson-override-form">
+          <input id="lesson-date" type="hidden" />
+          <input id="lesson-start-time" type="hidden" />
+          <p id="lesson-context" class="brand-sub" style="margin: 0 0 12px; font-weight: 600;"></p>
+          <div class="form-group">
+            <label for="lesson-type" data-i18n="lesson.typeLabel">Статус / тип заняття</label>
+            <select id="lesson-type">
+              <option value="regular" data-i18n="lesson.typeRegular">Звичайна пара</option>
+              <option value="colloquium" data-i18n="lesson.typeColloquium">Колоквіум</option>
+              <option value="test" data-i18n="lesson.typeTest">Тест / Контрольна</option>
+              <option value="exam" data-i18n="lesson.typeExam">Іспит / Залік</option>
+              <option value="cancelled" data-i18n="lesson.typeCancelled">Пару скасовано</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="lesson-custom-subject" data-i18n="lesson.customSubject">Предмет / заміна (необов’язково)</label>
+              <input id="lesson-custom-subject" type="text" />
+            </div>
+            <div class="form-group">
+              <label for="lesson-custom-room" data-i18n="lesson.customRoom">Аудиторія (необов’язково)</label>
+              <input id="lesson-custom-room" type="text" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="lesson-note" data-i18n="lesson.note">Коментар (необов’язково)</label>
+            <textarea id="lesson-note" rows="2" data-i18n-placeholder="lesson.notePlaceholder" placeholder="Наприклад: Теми 1–4 або перенесено в іншу аудиторію"></textarea>
+          </div>
+          <p id="lesson-error" class="form-error" hidden></p>
+          <div class="modal-actions" style="justify-content: space-between;">
+            <button id="reset-lesson-btn" type="button" class="btn btn-danger-ghost btn-sm" hidden data-i18n="lesson.reset">
+              Скинути до розкладу
+            </button>
+            <div style="display: flex; gap: 8px; margin-left: auto;">
+              <button id="cancel-lesson-modal-btn" type="button" class="btn btn-secondary" data-i18n="common.cancel">Скасувати</button>
+              <button type="submit" class="btn btn-primary" data-i18n="common.save">Зберегти</button>
+            </div>
           </div>
         </form>
       </div>

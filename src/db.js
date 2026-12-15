@@ -19,6 +19,7 @@ function addDays(baseDate, offsetDays) {
 
 const VALID_PRIORITIES = new Set(['low', 'normal', 'high']);
 const VALID_KINDS = new Set(['hw', 'test', 'colloquium', 'exam', 'project']);
+const VALID_LESSON_TYPES = new Set(['regular', 'colloquium', 'test', 'exam', 'cancelled']);
 const VALID_ASSIGNABLE_ROLES = new Set(['viewer', 'editor']);
 
 /**
@@ -103,6 +104,22 @@ export async function initializeDatabase(
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL DEFAULT 'viewer',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS lesson_overrides (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      date TEXT NOT NULL,
+      start_time TEXT NOT NULL,
+      lesson_type TEXT NOT NULL DEFAULT 'regular',
+      custom_subject TEXT NOT NULL DEFAULT '',
+      custom_room TEXT NOT NULL DEFAULT '',
+      custom_instructor TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      updated_by TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(date, start_time)
     )
   `);
 
@@ -483,5 +500,107 @@ export class UserRepository {
       args: [userId],
     });
     return { deleted: true };
+  }
+}
+
+function mapOverrideRow(row) {
+  return {
+    id: Number(row.id),
+    date: String(row.date),
+    startTime: String(row.start_time),
+    lessonType: VALID_LESSON_TYPES.has(row.lesson_type) ? String(row.lesson_type) : 'regular',
+    customSubject: String(row.custom_subject ?? ''),
+    customRoom: String(row.custom_room ?? ''),
+    customInstructor: String(row.custom_instructor ?? ''),
+    note: String(row.note ?? ''),
+    updatedBy: String(row.updated_by ?? ''),
+    updatedAt: String(row.updated_at ?? ''),
+  };
+}
+
+export class LessonOverrideRepository {
+  constructor(client) {
+    this.client = client;
+  }
+
+  async list() {
+    const res = await this.client.execute(
+      'SELECT * FROM lesson_overrides ORDER BY date ASC, start_time ASC'
+    );
+    return res.rows.map(mapOverrideRow);
+  }
+
+  async getByKey(date, startTime) {
+    const res = await this.client.execute({
+      sql: 'SELECT * FROM lesson_overrides WHERE date = ? AND start_time = ?',
+      args: [date, startTime],
+    });
+    return res.rows[0] ? mapOverrideRow(res.rows[0]) : null;
+  }
+
+  async upsert(payload, { username = '' } = {}) {
+    const date = String(payload.date ?? '').trim();
+    const startTime = String(payload.startTime ?? '').trim();
+    const lessonType = VALID_LESSON_TYPES.has(payload.lessonType)
+      ? payload.lessonType
+      : 'regular';
+    const customSubject = String(payload.customSubject ?? '').trim();
+    const customRoom = String(payload.customRoom ?? '').trim();
+    const customInstructor = String(payload.customInstructor ?? '').trim();
+    const note = String(payload.note ?? '').trim();
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return { error: 'Некоректна дата (YYYY-MM-DD).' };
+    }
+    if (startTime !== '*' && !/^\d{2}:\d{2}$/.test(startTime)) {
+      return { error: 'Некоректний час початку пари (HH:MM або *).' };
+    }
+
+    const isEmptyRegularLesson =
+      startTime !== '*' &&
+      lessonType === 'regular' &&
+      !customSubject &&
+      !customRoom &&
+      !customInstructor &&
+      !note;
+
+    if (isEmptyRegularLesson) {
+      await this.delete(date, startTime);
+      return { item: null, removed: true };
+    }
+
+    await this.client.execute({
+      sql: `INSERT INTO lesson_overrides
+              (date, start_time, lesson_type, custom_subject, custom_room, custom_instructor, note, updated_by, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+            ON CONFLICT(date, start_time) DO UPDATE SET
+              lesson_type = excluded.lesson_type,
+              custom_subject = excluded.custom_subject,
+              custom_room = excluded.custom_room,
+              custom_instructor = excluded.custom_instructor,
+              note = excluded.note,
+              updated_by = excluded.updated_by,
+              updated_at = datetime('now')`,
+      args: [
+        date,
+        startTime,
+        lessonType,
+        customSubject,
+        customRoom,
+        customInstructor,
+        note,
+        username,
+      ],
+    });
+
+    return { item: await this.getByKey(date, startTime) };
+  }
+
+  async delete(date, startTime) {
+    const res = await this.client.execute({
+      sql: 'DELETE FROM lesson_overrides WHERE date = ? AND start_time = ?',
+      args: [date, startTime],
+    });
+    return Number(res.rowsAffected || 0) > 0;
   }
 }
